@@ -1,0 +1,568 @@
+import 'package:flutter/material.dart';
+
+import '../app.dart';
+import '../core/l10n.dart';
+import '../core/theme.dart';
+import '../data/models.dart';
+import '../widgets/common.dart';
+
+/// لوحة ولي الأمر (Meta AI5)
+class ParentDashboardScreen extends StatefulWidget {
+  const ParentDashboardScreen({super.key});
+
+  @override
+  State<ParentDashboardScreen> createState() => _ParentDashboardScreenState();
+}
+
+class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
+  final Map<String, bool> _open = {'kids': true, 'requests': true, 'alerts': true, 'safety': true};
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final wide = MediaQuery.sizeOf(context).width >= 980;
+    final name = app.parentName ?? context.t('demo_parent');
+
+    final kids = _Section(
+      icon: Icons.person_outline_rounded,
+      iconBg: AppColors.green,
+      title: context.t('my_children'),
+      open: _open['kids']!,
+      onToggle: () => setState(() => _open['kids'] = !_open['kids']!),
+      children: [
+        if (app.children.isEmpty)
+          AppCard(child: Text(context.t('no_children'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
+        for (final c in app.children) _ChildCard(player: c),
+        AppButton(
+          label: context.t('add_child'),
+          style: BtnStyle.outline,
+          icon: Icons.add_rounded,
+          onPressed: () => Navigator.of(context).pushNamed(Routes.registerPlayer),
+        ),
+      ],
+    );
+
+    final requests = _Section(
+      icon: Icons.visibility_outlined,
+      iconBg: AppColors.gold,
+      iconFg: AppColors.green,
+      title: context.t('scout_requests'),
+      open: _open['requests']!,
+      onToggle: () => setState(() => _open['requests'] = !_open['requests']!),
+      children: [
+        if (app.parentRequests.isEmpty)
+          AppCard(child: Text(context.t('no_requests'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
+        for (final r in app.parentRequests) _RequestCard(request: r),
+      ],
+    );
+
+    final alerts = _Section(
+      icon: Icons.notifications_none_rounded,
+      iconBg: AppColors.green,
+      title: context.t('alerts'),
+      open: _open['alerts']!,
+      onToggle: () => setState(() => _open['alerts'] = !_open['alerts']!),
+      children: [for (final n in app.notices) _NoticeCard(notice: n)],
+    );
+
+    final safety = _Section(
+      icon: Icons.shield_outlined,
+      iconBg: Colors.transparent,
+      iconFg: AppColors.gold,
+      title: context.t('safety_control'),
+      open: _open['safety']!,
+      onToggle: () => setState(() => _open['safety'] = !_open['safety']!),
+      children: [
+        AppCard(
+          color: AppColors.green,
+          borderColor: AppColors.green,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.shield_outlined, color: AppColors.gold, size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(context.t('delete_anytime'),
+                        style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              for (final c in app.children)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppButton(
+                    label: context.t('delete_profile_of', {'name': c.firstName}),
+                    style: BtnStyle.outlineLight,
+                    icon: Icons.delete_outline_rounded,
+                    height: 46,
+                    onPressed: () => _confirmDelete(c),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: AppColors.cream,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: ResponsiveCenter(
+            maxWidth: wide ? 1180 : 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (Navigator.of(context).canPop())
+                      IconButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: Icon(context.isRtl ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded),
+                      ),
+                    Text(context.t('parent_dashboard'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: LangSwitcher(onDark: false))),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // البطاقة الرئيسية
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.greenDark,
+                    borderRadius: BorderRadius.circular(26),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.t('parent_account'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                      Text(context.t('hello_name', {'name': name}), style: AppTheme.display(30, color: AppColors.white, weight: FontWeight.w900)),
+                      const SizedBox(height: 10),
+                      DemoNotice(context.t('dashboard_demo_note'), onDark: true),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          _StatBox(value: '${app.children.length}', label: context.t('my_children')),
+                          const SizedBox(width: 8),
+                          _StatBox(
+                            value: '${app.newRequestsCount}',
+                            suffix: context.t('new_plural'),
+                            label: context.t('scout_requests'),
+                          ),
+                          const SizedBox(width: 8),
+                          _StatBox(value: '${app.approvedVideosCount}', label: context.t('approved_videos')),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Column(children: [kids, alerts])),
+                      const SizedBox(width: 18),
+                      Expanded(child: Column(children: [requests, safety])),
+                    ],
+                  )
+                else ...[
+                  kids,
+                  requests,
+                  alerts,
+                  safety,
+                ],
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(Player c) async {
+    final app = context.app;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.t('delete_confirm_t')),
+        content: Text(context.t('delete_confirm_b', {'name': c.firstName})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(context.t('cancel'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(context.t('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      final msg = context.t('deleted_snack', {'name': c.firstName});
+      app.deleteChild(c.id);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
+}
+
+class _StatBox extends StatelessWidget {
+  const _StatBox({required this.value, required this.label, this.suffix});
+
+  final String value;
+  final String label;
+  final String? suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(16)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: value, style: AppTheme.numbers(26)),
+                if (suffix != null) TextSpan(text: ' $suffix', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              ])),
+            ),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.icon,
+    required this.title,
+    required this.open,
+    required this.onToggle,
+    required this.children,
+    this.iconBg = AppColors.green,
+    this.iconFg = AppColors.white,
+  });
+
+  final IconData icon;
+  final String title;
+  final bool open;
+  final VoidCallback onToggle;
+  final List<Widget> children;
+  final Color iconBg;
+  final Color iconFg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(radius: 18, backgroundColor: iconBg, child: Icon(icon, color: iconFg, size: 20)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(title, style: AppTheme.display(19))),
+                  AnimatedRotation(
+                    turns: open ? 0 : 0.5,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.keyboard_arrow_up_rounded),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 220),
+            crossFadeState: open ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+            firstChild: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final c in children) Padding(padding: const EdgeInsets.only(bottom: 12), child: c)],
+              ),
+            ),
+            secondChild: const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChildCard extends StatelessWidget {
+  const _ChildCard({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = player;
+    return AppCard(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              InitialAvatar(letter: p.initial, size: 78, bg: AppColors.greenDark, ring: AppColors.goldSoft),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.firstName, style: AppTheme.display(21)),
+                    Text('${context.years(p.age)} • ${context.t(p.positionKey)}', style: const TextStyle(color: AppColors.muted)),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 16, color: AppColors.muted),
+                        const SizedBox(width: 4),
+                        Expanded(child: Text(context.playerCity(p), style: const TextStyle(color: AppColors.muted))),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: context.t('view'),
+                  icon: Icons.visibility_outlined,
+                  height: 46,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.profile, arguments: p.id),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  label: context.t('edit'),
+                  style: BtnStyle.outline,
+                  icon: Icons.edit_outlined,
+                  height: 46,
+                  onPressed: () => _edit(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: context.t('upload_video'),
+            style: BtnStyle.gold,
+            icon: Icons.video_call_outlined,
+            height: 46,
+            onPressed: () => Navigator.of(context).pushNamed(Routes.upload, arguments: p.id),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _edit(BuildContext context) {
+    final app = context.app;
+    final name = TextEditingController(text: player.firstName);
+    int age = player.age;
+    String pos = player.positionKey;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.cream,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(ctx).bottom + 20),
+        child: StatefulBuilder(
+          builder: (ctx, setSheet) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(context.t('edit_child'), style: AppTheme.display(20)),
+              FieldLabel(context.t('player_first_name')),
+              TextField(controller: name),
+              FieldLabel(context.t('age')),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final a in Lists.ages)
+                    ChoiceChip(
+                      label: Text('$a'),
+                      selected: age == a,
+                      showCheckmark: false,
+                      selectedColor: AppColors.gold,
+                      onSelected: (_) => setSheet(() => age = a),
+                    ),
+                ],
+              ),
+              FieldLabel(context.t('position')),
+              KeyDropdown(value: pos, keys: Lists.positions, hint: context.t('choose'), onChanged: (v) => setSheet(() => pos = v ?? pos)),
+              const SizedBox(height: 18),
+              AppButton(
+                label: context.t('save'),
+                onPressed: () {
+                  app.updateChild(player.id, firstName: name.text, age: age, positionKey: pos);
+                  Navigator.pop(ctx);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({required this.request});
+
+  final ScoutRequest request;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    final app = context.app;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.name, style: AppTheme.display(18)),
+                    Text('${context.t(r.typeKey)} • ${context.t(r.countryKey)}', style: const TextStyle(color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              if (r.status == RequestStatus.fresh) Pill(context.t('new_single'), bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11),
+              if (r.status == RequestStatus.rejected) Pill(context.t('rejected'), bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11),
+            ],
+          ),
+          if (r.status != RequestStatus.accepted)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.muted),
+                  const SizedBox(width: 6),
+                  Text('${context.t('request_date')}: ${r.date}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          if (r.status == RequestStatus.accepted)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.successSoft, borderRadius: BorderRadius.circular(14)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.check_rounded, color: AppColors.success),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(context.t('accepted_shared'),
+                            style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                  Text(context.t('contact_placeholder'), style: const TextStyle(color: AppColors.success, fontSize: 12.5)),
+                ],
+              ),
+            )
+          else if (r.status == RequestStatus.fresh) ...[
+            Text(context.t('contact_hidden'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: context.t('accept'),
+                    icon: Icons.check_rounded,
+                    height: 44,
+                    onPressed: () => app.setRequestStatus(r.id, RequestStatus.accepted),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AppButton(
+                    label: context.t('reject'),
+                    style: BtnStyle.light,
+                    icon: Icons.close_rounded,
+                    height: 44,
+                    onPressed: () => app.setRequestStatus(r.id, RequestStatus.rejected),
+                  ),
+                ),
+              ],
+            ),
+          ] else
+            TextButton.icon(
+              onPressed: () => app.setRequestStatus(r.id, RequestStatus.fresh),
+              icon: const Icon(Icons.undo_rounded),
+              label: Text(context.t('undo')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoticeCard extends StatelessWidget {
+  const _NoticeCard({required this.notice});
+
+  final AppNotice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData icon, Color fg, Color bg) = switch (notice.type) {
+      NoticeType.videoApproved => (Icons.check_rounded, AppColors.success, AppColors.successSoft),
+      NoticeType.videoRejected => (Icons.close_rounded, AppColors.danger, AppColors.dangerSoft),
+      NoticeType.scoutRequest => (Icons.notifications_none_rounded, AppColors.goldText, AppColors.goldSoft),
+    };
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          CircleAvatar(radius: 20, backgroundColor: bg, child: Icon(icon, color: fg)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.t(notice.titleKey), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(context.t(notice.bodyKey, notice.args), style: const TextStyle(color: AppColors.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

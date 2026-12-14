@@ -1,0 +1,361 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../data/db/app_database.dart';
+import '../data/models.dart';
+import '../data/seed.dart';
+
+/// الحالة العامة للتطبيق.
+/// تُحمّل من SQLite عند التشغيل، وكل تعديل يُحفظ في قاعدة البيانات مباشرة.
+class AppState extends ChangeNotifier {
+  AppState._(this._db, {this.dbOpenError});
+
+  /// null = قاعدة البيانات لم تُفتح، والتطبيق يعمل من الذاكرة فقط
+  final AppDatabase? _db;
+  AppDatabase get _d => _db!;
+
+  /// سبب فشل فتح قاعدة البيانات (إن وجد)
+  final String? dbOpenError;
+  bool get hasDatabase => _db != null;
+
+  static Future<AppState> load() async {
+    try {
+      final db = await AppDatabase.open().timeout(const Duration(seconds: 20));
+      final state = AppState._(db);
+      await state._reload();
+      return state;
+    } catch (e, st) {
+      debugPrint('Database open failed, running in memory: $e\n$st');
+      final state = AppState._(null, dbOpenError: '$e');
+      state._loadSeedInMemory();
+      return state;
+    }
+  }
+
+  /// البيانات التجريبية في الذاكرة (عند تعذّر فتح قاعدة البيانات)
+  void _loadSeedInMemory() {
+    players
+      ..clear()
+      ..addAll(Seed.players());
+    scoutRequests
+      ..clear()
+      ..addAll(Seed.requests());
+    notices
+      ..clear()
+      ..addAll(Seed.notices());
+    applications
+      ..clear()
+      ..addAll(Seed.applications());
+    savedPlayers.clear();
+    contactRequested.clear();
+    parentName = null;
+    savedRegistrations = 0;
+    notifyListeners();
+  }
+
+  Future<void> _reload() async {
+    final d = await _d.loadAll();
+    players
+      ..clear()
+      ..addAll(d.players);
+    scoutRequests
+      ..clear()
+      ..addAll(d.requests);
+    notices
+      ..clear()
+      ..addAll(d.notices);
+    savedPlayers
+      ..clear()
+      ..addAll(d.saved);
+    contactRequested
+      ..clear()
+      ..addAll(d.contacted);
+    applications
+      ..clear()
+      ..addAll(d.applications);
+    _locale = Locale(d.settings['lang'] ?? 'ar');
+    parentName = d.settings['parent_name'];
+    savedRegistrations = int.tryParse(d.settings['saved_registrations'] ?? '') ?? 0;
+    notifyListeners();
+  }
+
+  /// يُستدعى عند فشل الكتابة في قاعدة البيانات (يعرض رسالة على الشاشة)
+  void Function(Object error)? onDbError;
+
+  /// تنفيذ كتابة في قاعدة البيانات مع إظهار أي خطأ دون إيقاف الواجهة
+  Future<void> _write(Future<void> Function() op) async {
+    if (_db == null) return;
+    try {
+      await op();
+    } catch (e, st) {
+      debugPrint('DB error: $e\n$st');
+      onDbError?.call(e);
+    }
+  }
+
+  // ---------------- اللغة ----------------
+  Locale _locale = const Locale('ar');
+  Locale get locale => _locale;
+  String get lang => _locale.languageCode;
+
+  void setLanguage(String code) {
+    if (code == _locale.languageCode) return;
+    _locale = Locale(code);
+    notifyListeners();
+    _write(() => _d.setSetting('lang', code));
+  }
+
+  // ---------------- البيانات ----------------
+  final List<Player> players = [];
+  final List<ScoutRequest> scoutRequests = [];
+  final List<AppNotice> notices = [];
+  final List<ScoutApplication> applications = [];
+  final Set<String> savedPlayers = {};
+  final Set<String> contactRequested = {};
+
+  int savedRegistrations = 0;
+  String? parentName;
+
+  Player? playerById(String id) {
+    for (final p in players) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  List<Player> get children => players.where((p) => p.isChild).toList();
+
+  /// اللاعبون المميزون: المسجّلون حديثاً أولاً ثم البيانات التجريبية
+  List<Player> get featured {
+    final list = players.where((p) => p.featured).toList();
+    final fresh = list.where((p) => p.id.startsWith('child_')).toList().reversed;
+    return [...fresh, ...list.where((p) => !p.id.startsWith('child_'))];
+  }
+
+  List<Player> search({String? countryKey, int? age, String? positionKey}) {
+    return players.where((p) {
+      if (countryKey != null && p.countryKey != countryKey) return false;
+      if (age != null && p.age != age) return false;
+      if (positionKey != null && p.positionKey != positionKey) return false;
+      return true;
+    }).toList();
+  }
+
+  List<Player> similarTo(Player player) {
+    final list = players.where((p) => p.id != player.id && p.countryKey == player.countryKey).toList();
+    if (list.length < 3) {
+      final extra = players.where((p) => p.id != player.id && !list.contains(p)).take(3 - list.length).toList();
+      list.addAll(extra);
+    }
+    return list.take(3).toList();
+  }
+
+  int get approvedVideosCount => children.fold(0, (sum, p) => sum + p.approvedVideos.length);
+
+  int get newRequestsCount =>
+      scoutRequests.where((r) => r.status == RequestStatus.fresh && _isChildRequest(r)).length;
+
+  bool _isChildRequest(ScoutRequest r) => r.playerId == null || (playerById(r.playerId!)?.isChild ?? false);
+
+  /// طلبات الكشافين الخاصة بأطفال ولي الأمر
+  List<ScoutRequest> get parentRequests => scoutRequests.where(_isChildRequest).toList();
+
+  /// الفيديوهات بانتظار مراجعة الإدارة
+  List<(Player, PlayerVideo)> get pendingVideos => [
+        for (final p in players)
+          for (final v in p.videos)
+            if (v.status == VideoStatus.pending) (p, v),
+      ];
+
+  List<ScoutApplication> get pendingApplications => applications.where((a) => a.status == AppStatus.pending).toList();
+
+  Future<Map<String, int>> tableCounts() => _db == null ? Future.value(<String, int>{}) : _d.tableCounts();
+
+  // ---------------- إجراءات الكشّاف ----------------
+  void toggleSaved(String id) {
+    final nowSaved = !savedPlayers.contains(id);
+    nowSaved ? savedPlayers.add(id) : savedPlayers.remove(id);
+    notifyListeners();
+    _write(() => _d.setSaved(id, nowSaved));
+  }
+
+  /// طلب تواصل من الكشّاف — يظهر لولي الأمر في لوحته إذا كان اللاعب من أطفاله
+  Future<void> requestContact(String id) async {
+    if (contactRequested.contains(id)) return;
+    contactRequested.add(id);
+    final player = playerById(id);
+    final forChild = player != null && player.isChild;
+    final request = forChild
+        ? ScoutRequest(
+            id: 'req_${DateTime.now().millisecondsSinceEpoch}',
+            playerId: id,
+            name: 'Demo Scout',
+            typeKey: 'scout_independent',
+            countryKey: 'c_sa',
+            date: _today(),
+          )
+        : null;
+    final notice = forChild
+        ? AppNotice(type: NoticeType.scoutRequest, titleKey: 'n_scout_t', bodyKey: 'n_scout_for_b', args: {'name': player!.firstName})
+        : null;
+    if (request != null) scoutRequests.insert(0, request);
+    if (notice != null) notices.insert(0, notice);
+    notifyListeners();
+    await _write(() async {
+      await _d.insertContactRequest(id);
+      if (request != null) await _d.insertScoutRequest(request);
+      if (notice != null) notice.id = await _d.insertNotice(notice);
+    });
+  }
+
+  // ---------------- إجراءات ولي الأمر ----------------
+  void setRequestStatus(String id, RequestStatus status) {
+    for (final r in scoutRequests) {
+      if (r.id == id) r.status = status;
+    }
+    notifyListeners();
+    _write(() => _d.setRequestStatus(id, status));
+  }
+
+  Future<String> registerChild({
+    required String parent,
+    required String relation,
+    required String parentCountryKey,
+    required String accountLang,
+    required String phone,
+    required String email,
+    required String firstName,
+    required int age,
+    required String positionKey,
+    required String countryKey,
+    required String footKey,
+    String city = '',
+    String club = '',
+  }) async {
+    final id = 'child_${DateTime.now().millisecondsSinceEpoch}';
+    final player = Player(
+      id: id,
+      firstName: firstName,
+      age: age,
+      positionKey: positionKey,
+      cityKey: city.isEmpty ? 'city_unknown' : city,
+      countryKey: countryKey,
+      footKey: footKey,
+      clubKey: club.isEmpty ? 'no_club' : club,
+      yearsPlaying: 1,
+      colorValue: 0xFF1A5A40,
+      isChild: true,
+      featured: true,
+    );
+    players.add(player);
+    parentName = parent.trim().split(' ').first;
+    savedRegistrations++;
+    notifyListeners();
+    await _write(() async {
+      await _d.insertPlayer(player);
+      await _d.insertParentAccount(
+        fullName: parent.trim(),
+        relation: relation,
+        countryKey: parentCountryKey,
+        accountLang: accountLang,
+        phone: phone,
+        email: email,
+        childId: id,
+      );
+      await _d.setSetting('parent_name', parentName!);
+      await _d.setSetting('saved_registrations', '$savedRegistrations');
+    });
+    return id;
+  }
+
+  void updateChild(String id, {String? firstName, int? age, String? positionKey}) {
+    final p = playerById(id);
+    if (p == null) return;
+    if (firstName != null && firstName.trim().isNotEmpty) p.firstName = firstName.trim();
+    if (age != null) p.age = age;
+    if (positionKey != null) p.positionKey = positionKey;
+    notifyListeners();
+    _write(() => _d.updatePlayer(p));
+  }
+
+  void deleteChild(String id) {
+    players.removeWhere((p) => p.id == id);
+    savedPlayers.remove(id);
+    contactRequested.remove(id);
+    scoutRequests.removeWhere((r) => r.playerId == id);
+    notifyListeners();
+    _write(() => _d.deletePlayer(id));
+  }
+
+  Future<void> addPendingVideo(String playerId, String typeKey, String duration, {String? description}) async {
+    final p = playerById(playerId);
+    if (p == null) return;
+    final video = PlayerVideo(
+      titleKey: typeKey,
+      duration: duration,
+      status: VideoStatus.pending,
+      highlight: p.approvedVideos.isEmpty,
+      description: (description == null || description.trim().isEmpty) ? null : description.trim(),
+    );
+    p.videos.add(video);
+    notifyListeners();
+    await _write(() async => video.id = await _d.insertVideo(playerId, video));
+  }
+
+  // ---------------- تسجيل الكشّاف ----------------
+  Future<void> submitScoutApplication(ScoutApplication a) async {
+    applications.insert(0, a);
+    notifyListeners();
+    await _write(() async => a.id = await _d.insertApplication(a));
+  }
+
+  // ---------------- الإدارة ----------------
+  Future<void> reviewVideo(Player p, PlayerVideo v, {required bool approve}) async {
+    v.status = approve ? VideoStatus.approved : VideoStatus.rejected;
+    final notice = p.isChild
+        ? AppNotice(
+            type: approve ? NoticeType.videoApproved : NoticeType.videoRejected,
+            titleKey: approve ? 'n_approved_t' : 'n_rejected_t',
+            bodyKey: approve ? 'n_video_ok_b' : 'n_video_bad_b',
+            args: {'name': p.firstName},
+          )
+        : null;
+    if (notice != null) notices.insert(0, notice);
+    notifyListeners();
+    await _write(() async {
+      if (v.id != null) await _d.setVideoStatus(v.id!, v.status);
+      if (notice != null) notice.id = await _d.insertNotice(notice);
+    });
+  }
+
+  void reviewApplication(ScoutApplication a, {required bool approve}) {
+    a.status = approve ? AppStatus.approved : AppStatus.rejected;
+    notifyListeners();
+    if (a.id != null) _write(() => _d.setApplicationStatus(a.id!, a.status));
+  }
+
+  /// يمسح كل البيانات ويعيد البيانات التجريبية (مفيد قبل كل عرض)
+  Future<void> resetDemo() async {
+    if (_db == null) {
+      _loadSeedInMemory();
+      return;
+    }
+    final lang = this.lang;
+    await _write(_d.resetDemo);
+    await _write(() => _d.setSetting('lang', lang));
+    await _reload();
+  }
+
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
+}
+
+/// يوفّر AppState لكل الشجرة ويعيد البناء عند التغيير
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
+
+  static AppState of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'AppScope not found');
+    return scope!.notifier!;
+  }
+}
