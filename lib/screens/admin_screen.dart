@@ -74,13 +74,20 @@ class _AdminScreenState extends State<AdminScreen> {
           children: [
             const Icon(Icons.insert_drive_file_outlined, color: AppColors.muted, size: 18),
             const SizedBox(width: 6),
-            const Text(AppDatabase.fileName, style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(app.storageName == 'SQLite' ? AppDatabase.fileName : 'localStorage',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
             const Spacer(),
             app.hasDatabase
-                ? Pill('SQLite ✓', bg: AppColors.greenSoft, fg: AppColors.success)
+                ? Pill('${app.storageName == 'SQLite' ? 'SQLite' : context.t('browser_storage')} ✓',
+                    bg: AppColors.greenSoft, fg: AppColors.success)
                 : Pill(context.t('memory_mode'), bg: AppColors.dangerSoft, fg: AppColors.danger),
           ],
         ),
+        if (app.storageName == 'Browser storage')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(context.t('browser_storage_note'), style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ),
         if (!app.hasDatabase)
           Padding(
             padding: const EdgeInsets.only(top: 10),

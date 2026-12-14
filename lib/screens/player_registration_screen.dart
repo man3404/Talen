@@ -410,7 +410,29 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
           ],
         ),
         FieldLabel(context.t('position'), required: true),
-        KeyDropdown(value: _position, keys: Lists.positions, hint: context.t('choose'), onChanged: (v) => setState(() => _position = v)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final pos in Lists.positions)
+              ChoiceChip(
+                avatar: Icon(
+                  _positionIcon(pos),
+                  size: 18,
+                  color: _position == pos ? AppColors.white : AppColors.green,
+                ),
+                label: Text(context.t(pos), style: const TextStyle(fontWeight: FontWeight.w800)),
+                selected: _position == pos,
+                showCheckmark: false,
+                selectedColor: AppColors.green,
+                labelStyle: TextStyle(color: _position == pos ? AppColors.white : AppColors.text),
+                backgroundColor: AppColors.white,
+                shape: StadiumBorder(side: BorderSide(color: _position == pos ? AppColors.green : AppColors.border)),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                onSelected: (_) => setState(() => _position = pos),
+              ),
+          ],
+        ),
         FieldLabel(context.t('preferred_foot')),
         Wrap(
           spacing: 8,
@@ -436,6 +458,15 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
       ],
     );
   }
+
+  static IconData _positionIcon(String pos) => switch (pos) {
+        'pos_gk' => Icons.sports_handball_outlined,
+        'pos_def' => Icons.shield_outlined,
+        'pos_mid' => Icons.sync_alt_rounded,
+        'pos_rw' => Icons.east_rounded,
+        'pos_lw' => Icons.west_rounded,
+        _ => Icons.sports_soccer_outlined,
+      };
 
   Widget _stepConsent() {
     final rows = [

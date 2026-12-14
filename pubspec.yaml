@@ -18,6 +18,7 @@ dependencies:
   sqflite_common_ffi: '>=2.3.3 <3.0.0'       # Windows / macOS / Linux
   sqflite_common_ffi_web: '>=0.4.5 <2.0.0'   # Web
   path: '>=1.9.0 <2.0.0'
+  shared_preferences: '>=2.2.0 <3.0.0'     # حفظ نسخة الويب في المتصفح
 
 dev_dependencies:
   flutter_test:

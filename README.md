@@ -9,18 +9,17 @@
 cd talent_scout
 flutter create . --platforms=android,ios,web,windows --project-name talent_scout
 flutter pub get
-dart run sqflite_common_ffi_web:setup   # مرة واحدة فقط — لتشغيل SQLite على الويب
 flutter run            # أو: flutter run -d chrome  /  flutter run -d windows
 ```
 
 أمر `flutter create .` يولّد مجلدات المنصّات فقط (android / ios / web / windows) ولا يغيّر ملفات `lib`.
-أمر `sqflite_common_ffi_web:setup` ينسخ ملفي `sqlite3.wasm` و `sqflite_sw.js` إلى مجلد `web/` (لازم للويب فقط).
 
 ## قاعدة البيانات (SQLite)
 
 - الملف: `talent_scout.db` — يُنشأ تلقائياً عند أول تشغيل ويُملأ بالبيانات التجريبية.
 - كل شيء يُحفظ ويبقى بعد إغلاق التطبيق: تسجيل اللاعبين وأولياء الأمور، تسجيل الكشافين، الفيديوهات، طلبات التواصل، القبول والرفض، التنبيهات، اللاعبون المحفوظون، واللغة.
-- يعمل على: Android / iOS (`sqflite`)، Windows / macOS / Linux (`sqflite_common_ffi`)، الويب (`sqflite_common_ffi_web` بدون Worker — يُحفظ في IndexedDB بالمتصفح).
+- Android / iOS: SQLite (`sqflite`) — Windows / macOS / Linux: SQLite (`sqflite_common_ffi`).
+- **الويب:** تخزين المتصفح المحلي (`shared_preferences` → localStorage) — يعمل على أي استضافة بدون ملفات wasm أو إعدادات سيرفر، ويبقى بعد تحديث الصفحة.
 - إذا تعذّر فتح القاعدة لأي سبب، يعمل التطبيق بالبيانات التجريبية من الذاكرة (بدون حفظ) وتظهر رسالة بالسبب في لوحة الإدارة.
 - **لوحة الإدارة** (`/admin` — من القائمة أو أيقونة الإدارة): اعتماد/رفض الفيديوهات وطلبات الكشافين، عدد السجلات في كل جدول، وزر **إعادة ضبط البيانات التجريبية** لتبدأ كل عرض من بيانات نظيفة.
 - كلمات المرور لا تُحفظ في هذه النسخة التجريبية.

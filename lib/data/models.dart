@@ -164,7 +164,7 @@ class Lists {
     'c_sn', 'c_gh', 'c_ci', 'c_cm', 'c_ke', 'c_za', 'c_other',
   ];
 
-  static const positions = ['pos_gk', 'pos_def', 'pos_mid', 'pos_fwd'];
+  static const positions = ['pos_gk', 'pos_def', 'pos_mid', 'pos_rw', 'pos_lw', 'pos_fwd'];
 
   static const feet = ['foot_right', 'foot_left', 'foot_both'];
 

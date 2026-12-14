@@ -1,34 +1,136 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db/app_database.dart';
+import '../data/json_codec.dart';
 import '../data/models.dart';
 import '../data/seed.dart';
 
 /// الحالة العامة للتطبيق.
-/// تُحمّل من SQLite عند التشغيل، وكل تعديل يُحفظ في قاعدة البيانات مباشرة.
+/// - الجوال وسطح المكتب: قاعدة SQLite (talent_scout.db)
+/// - الويب: تخزين المتصفح المحلي (localStorage) — يعمل على أي استضافة
+/// كل تعديل يُحفظ مباشرة ويبقى بعد تحديث الصفحة أو إغلاق التطبيق.
 class AppState extends ChangeNotifier {
-  AppState._(this._db, {this.dbOpenError});
+  AppState._(this._db, {this.dbOpenError, SharedPreferences? prefs})
+      : _prefs = prefs;
 
-  /// null = قاعدة البيانات لم تُفتح، والتطبيق يعمل من الذاكرة فقط
+  /// قاعدة SQLite (null على الويب أو عند الفشل)
   final AppDatabase? _db;
   AppDatabase get _d => _db!;
 
+  /// تخزين المتصفح (يُستخدم عندما لا توجد SQLite)
+  final SharedPreferences? _prefs;
+  static const _snapshotKey = 'talent_scout_data_v1';
+
   /// سبب فشل فتح قاعدة البيانات (إن وجد)
   final String? dbOpenError;
-  bool get hasDatabase => _db != null;
+
+  /// هل البيانات تُحفظ بشكل دائم؟
+  bool get hasDatabase => _db != null || _prefs != null;
+
+  /// اسم طريقة التخزين الحالية
+  String get storageName =>
+      _db != null ? 'SQLite' : (_prefs != null ? 'Browser storage' : 'Memory');
 
   static Future<AppState> load() async {
+    String? error;
+    if (!kIsWeb) {
+      try {
+        final db =
+            await AppDatabase.open().timeout(const Duration(seconds: 20));
+        final state = AppState._(db);
+        await state._reload();
+        return state;
+      } catch (e, st) {
+        debugPrint('SQLite open failed: $e\n$st');
+        error = '$e';
+      }
+    }
     try {
-      final db = await AppDatabase.open().timeout(const Duration(seconds: 20));
-      final state = AppState._(db);
-      await state._reload();
+      final prefs = await SharedPreferences.getInstance();
+      final state = AppState._(null, prefs: prefs, dbOpenError: error);
+      state._loadSnapshotOrSeed();
       return state;
     } catch (e, st) {
-      debugPrint('Database open failed, running in memory: $e\n$st');
-      final state = AppState._(null, dbOpenError: '$e');
+      debugPrint('Local storage failed, running in memory: $e\n$st');
+      final state = AppState._(null,
+          dbOpenError: [if (error != null) error, '$e'].join('\n'));
       state._loadSeedInMemory();
       return state;
+    }
+  }
+
+  // ---------------- تخزين المتصفح ----------------
+  void _loadSnapshotOrSeed() {
+    final raw = _prefs?.getString(_snapshotKey);
+    if (raw == null || raw.isEmpty) {
+      _loadSeedInMemory();
+      _saveSnapshot();
+      return;
+    }
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      List<Map<String, dynamic>> list(String k) => [
+            for (final e in (j[k] as List<dynamic>? ?? const []))
+              e as Map<String, dynamic>
+          ];
+      players
+        ..clear()
+        ..addAll(list('players').map(JsonCodecs.playerFrom));
+      scoutRequests
+        ..clear()
+        ..addAll(list('requests').map(JsonCodecs.requestFrom));
+      notices
+        ..clear()
+        ..addAll(list('notices').map(JsonCodecs.noticeFrom));
+      applications
+        ..clear()
+        ..addAll(list('applications').map(JsonCodecs.applicationFrom));
+      savedPlayers
+        ..clear()
+        ..addAll(
+            [for (final e in (j['saved'] as List<dynamic>? ?? const [])) '$e']);
+      contactRequested
+        ..clear()
+        ..addAll([
+          for (final e in (j['contacted'] as List<dynamic>? ?? const [])) '$e'
+        ]);
+      _locale = Locale((j['lang'] as String?) ?? 'ar');
+      parentName = j['parentName'] as String?;
+      savedRegistrations = (j['savedRegistrations'] as num?)?.toInt() ?? 0;
+      notifyListeners();
+    } catch (e, st) {
+      debugPrint('Snapshot corrupted, reseeding: $e\n$st');
+      _loadSeedInMemory();
+      _saveSnapshot();
+    }
+  }
+
+  Future<void> _saveSnapshot() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    try {
+      final data = {
+        'version': 1,
+        'lang': lang,
+        'parentName': parentName,
+        'savedRegistrations': savedRegistrations,
+        'players': [for (final p in players) JsonCodecs.player(p)],
+        'requests': [for (final r in scoutRequests) JsonCodecs.request(r)],
+        'notices': [for (final n in notices) JsonCodecs.notice(n)],
+        'applications': [
+          for (final a in applications) JsonCodecs.application(a)
+        ],
+        'saved': savedPlayers.toList(),
+        'contacted': contactRequested.toList(),
+      };
+      await prefs.setString(_snapshotKey, jsonEncode(data));
+    } catch (e, st) {
+      debugPrint('Snapshot save failed: $e\n$st');
+      onDbError?.call(e);
     }
   }
 
@@ -75,7 +177,8 @@ class AppState extends ChangeNotifier {
       ..addAll(d.applications);
     _locale = Locale(d.settings['lang'] ?? 'ar');
     parentName = d.settings['parent_name'];
-    savedRegistrations = int.tryParse(d.settings['saved_registrations'] ?? '') ?? 0;
+    savedRegistrations =
+        int.tryParse(d.settings['saved_registrations'] ?? '') ?? 0;
     notifyListeners();
   }
 
@@ -84,7 +187,11 @@ class AppState extends ChangeNotifier {
 
   /// تنفيذ كتابة في قاعدة البيانات مع إظهار أي خطأ دون إيقاف الواجهة
   Future<void> _write(Future<void> Function() op) async {
-    if (_db == null) return;
+    if (_db == null) {
+      // الويب: نحفظ نسخة كاملة من البيانات في تخزين المتصفح
+      await _saveSnapshot();
+      return;
+    }
     try {
       await op();
     } catch (e, st) {
@@ -128,7 +235,8 @@ class AppState extends ChangeNotifier {
   /// اللاعبون المميزون: المسجّلون حديثاً أولاً ثم البيانات التجريبية
   List<Player> get featured {
     final list = players.where((p) => p.featured).toList();
-    final fresh = list.where((p) => p.id.startsWith('child_')).toList().reversed;
+    final fresh =
+        list.where((p) => p.id.startsWith('child_')).toList().reversed;
     return [...fresh, ...list.where((p) => !p.id.startsWith('child_'))];
   }
 
@@ -142,23 +250,32 @@ class AppState extends ChangeNotifier {
   }
 
   List<Player> similarTo(Player player) {
-    final list = players.where((p) => p.id != player.id && p.countryKey == player.countryKey).toList();
+    final list = players
+        .where((p) => p.id != player.id && p.countryKey == player.countryKey)
+        .toList();
     if (list.length < 3) {
-      final extra = players.where((p) => p.id != player.id && !list.contains(p)).take(3 - list.length).toList();
+      final extra = players
+          .where((p) => p.id != player.id && !list.contains(p))
+          .take(3 - list.length)
+          .toList();
       list.addAll(extra);
     }
     return list.take(3).toList();
   }
 
-  int get approvedVideosCount => children.fold(0, (sum, p) => sum + p.approvedVideos.length);
+  int get approvedVideosCount =>
+      children.fold(0, (sum, p) => sum + p.approvedVideos.length);
 
-  int get newRequestsCount =>
-      scoutRequests.where((r) => r.status == RequestStatus.fresh && _isChildRequest(r)).length;
+  int get newRequestsCount => scoutRequests
+      .where((r) => r.status == RequestStatus.fresh && _isChildRequest(r))
+      .length;
 
-  bool _isChildRequest(ScoutRequest r) => r.playerId == null || (playerById(r.playerId!)?.isChild ?? false);
+  bool _isChildRequest(ScoutRequest r) =>
+      r.playerId == null || (playerById(r.playerId!)?.isChild ?? false);
 
   /// طلبات الكشافين الخاصة بأطفال ولي الأمر
-  List<ScoutRequest> get parentRequests => scoutRequests.where(_isChildRequest).toList();
+  List<ScoutRequest> get parentRequests =>
+      scoutRequests.where(_isChildRequest).toList();
 
   /// الفيديوهات بانتظار مراجعة الإدارة
   List<(Player, PlayerVideo)> get pendingVideos => [
@@ -167,9 +284,21 @@ class AppState extends ChangeNotifier {
             if (v.status == VideoStatus.pending) (p, v),
       ];
 
-  List<ScoutApplication> get pendingApplications => applications.where((a) => a.status == AppStatus.pending).toList();
+  List<ScoutApplication> get pendingApplications =>
+      applications.where((a) => a.status == AppStatus.pending).toList();
 
-  Future<Map<String, int>> tableCounts() => _db == null ? Future.value(<String, int>{}) : _d.tableCounts();
+  Future<Map<String, int>> tableCounts() {
+    if (_db != null) return _d.tableCounts();
+    return Future.value({
+      'players': players.length,
+      'videos': players.fold(0, (sum, p) => sum + p.videos.length),
+      'scout_requests': scoutRequests.length,
+      'notices': notices.length,
+      'saved_players': savedPlayers.length,
+      'contact_requests': contactRequested.length,
+      'scout_applications': applications.length,
+    });
+  }
 
   // ---------------- إجراءات الكشّاف ----------------
   void toggleSaved(String id) {
@@ -196,7 +325,11 @@ class AppState extends ChangeNotifier {
           )
         : null;
     final notice = forChild
-        ? AppNotice(type: NoticeType.scoutRequest, titleKey: 'n_scout_t', bodyKey: 'n_scout_for_b', args: {'name': player!.firstName})
+        ? AppNotice(
+            type: NoticeType.scoutRequest,
+            titleKey: 'n_scout_t',
+            bodyKey: 'n_scout_for_b',
+            args: {'name': player!.firstName})
         : null;
     if (request != null) scoutRequests.insert(0, request);
     if (notice != null) notices.insert(0, notice);
@@ -268,10 +401,12 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
-  void updateChild(String id, {String? firstName, int? age, String? positionKey}) {
+  void updateChild(String id,
+      {String? firstName, int? age, String? positionKey}) {
     final p = playerById(id);
     if (p == null) return;
-    if (firstName != null && firstName.trim().isNotEmpty) p.firstName = firstName.trim();
+    if (firstName != null && firstName.trim().isNotEmpty)
+      p.firstName = firstName.trim();
     if (age != null) p.age = age;
     if (positionKey != null) p.positionKey = positionKey;
     notifyListeners();
@@ -287,7 +422,8 @@ class AppState extends ChangeNotifier {
     _write(() => _d.deletePlayer(id));
   }
 
-  Future<void> addPendingVideo(String playerId, String typeKey, String duration, {String? description}) async {
+  Future<void> addPendingVideo(String playerId, String typeKey, String duration,
+      {String? description}) async {
     final p = playerById(playerId);
     if (p == null) return;
     final video = PlayerVideo(
@@ -295,7 +431,9 @@ class AppState extends ChangeNotifier {
       duration: duration,
       status: VideoStatus.pending,
       highlight: p.approvedVideos.isEmpty,
-      description: (description == null || description.trim().isEmpty) ? null : description.trim(),
+      description: (description == null || description.trim().isEmpty)
+          ? null
+          : description.trim(),
     );
     p.videos.add(video);
     notifyListeners();
@@ -310,7 +448,8 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------------- الإدارة ----------------
-  Future<void> reviewVideo(Player p, PlayerVideo v, {required bool approve}) async {
+  Future<void> reviewVideo(Player p, PlayerVideo v,
+      {required bool approve}) async {
     v.status = approve ? VideoStatus.approved : VideoStatus.rejected;
     final notice = p.isChild
         ? AppNotice(
@@ -331,18 +470,24 @@ class AppState extends ChangeNotifier {
   void reviewApplication(ScoutApplication a, {required bool approve}) {
     a.status = approve ? AppStatus.approved : AppStatus.rejected;
     notifyListeners();
-    if (a.id != null) _write(() => _d.setApplicationStatus(a.id!, a.status));
+    _write(() async {
+      if (a.id != null) await _d.setApplicationStatus(a.id!, a.status);
+    });
   }
 
   /// يمسح كل البيانات ويعيد البيانات التجريبية (مفيد قبل كل عرض)
   Future<void> resetDemo() async {
     if (_db == null) {
+      final keepLang = lang;
       _loadSeedInMemory();
+      _locale = Locale(keepLang);
+      await _saveSnapshot();
+      notifyListeners();
       return;
     }
-    final lang = this.lang;
+    final currentLang = lang;
     await _write(_d.resetDemo);
-    await _write(() => _d.setSetting('lang', lang));
+    await _write(() => _d.setSetting('lang', currentLang));
     await _reload();
   }
 
@@ -351,7 +496,8 @@ class AppState extends ChangeNotifier {
 
 /// يوفّر AppState لكل الشجرة ويعيد البناء عند التغيير
 class AppScope extends InheritedNotifier<AppState> {
-  const AppScope({super.key, required AppState state, required super.child}) : super(notifier: state);
+  const AppScope({super.key, required AppState state, required super.child})
+      : super(notifier: state);
 
   static AppState of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

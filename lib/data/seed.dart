@@ -75,9 +75,9 @@ class Seed {
           featured: true,
           videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '00:58', highlight: true)],
         ),
-        Player(id: 'mehdi', firstName: 'Mehdi', age: 13, positionKey: 'pos_fwd', cityKey: 'city_rabat', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
+        Player(id: 'mehdi', firstName: 'Mehdi', age: 13, positionKey: 'pos_rw', cityKey: 'city_rabat', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
         Player(id: 'adam', firstName: 'Adam', age: 15, positionKey: 'pos_def', cityKey: 'city_marrakech', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
-        Player(id: 'lina', firstName: 'Lina', age: 12, positionKey: 'pos_mid', cityKey: 'city_tangier', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
+        Player(id: 'lina', firstName: 'Lina', age: 12, positionKey: 'pos_lw', cityKey: 'city_tangier', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
         Player(
           id: 'omar_c',
           firstName: 'Omar',

@@ -8,6 +8,7 @@ import 'screens/home_screen.dart';
 import 'screens/parent_dashboard_screen.dart';
 import 'screens/player_profile_screen.dart';
 import 'screens/player_registration_screen.dart';
+import 'screens/register_gateway_screen.dart';
 import 'screens/scout_registration_screen.dart';
 import 'screens/video_upload_screen.dart';
 
@@ -20,6 +21,7 @@ class Routes {
   static const upload = '/upload';
   static const dashboard = '/dashboard';
   static const admin = '/admin';
+  static const register = '/register';
 }
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -79,6 +81,8 @@ class TalentScoutApp extends StatelessWidget {
             page = const ParentDashboardScreen();
           case Routes.admin:
             page = const AdminScreen();
+          case Routes.register:
+            page = const RegisterGatewayScreen();
           default:
             page = const HomeScreen();
         }
