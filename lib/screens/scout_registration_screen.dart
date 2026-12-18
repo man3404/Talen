@@ -198,6 +198,11 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
               ),
             ),
             AppButton(
+              label: context.t('nav_scout_dashboard'),
+              icon: Icons.dashboard_outlined,
+              onPressed: () => Navigator.of(context).pushNamed(Routes.scoutDashboard),
+            ),
+            AppButton(
               label: context.t('view_in_admin'),
               style: BtnStyle.gold,
               icon: Icons.admin_panel_settings_outlined,

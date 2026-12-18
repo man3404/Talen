@@ -98,6 +98,12 @@ class AppState extends ChangeNotifier {
         ..addAll([
           for (final e in (j['contacted'] as List<dynamic>? ?? const [])) '$e'
         ]);
+      clubInterests
+        ..clear()
+        ..addAll([
+          for (final e in (j['clubInterests'] as List<dynamic>? ?? const []))
+            ClubInterest.fromJson(e as Map<String, dynamic>)
+        ]);
       _locale = Locale((j['lang'] as String?) ?? 'ar');
       parentName = j['parentName'] as String?;
       savedRegistrations = (j['savedRegistrations'] as num?)?.toInt() ?? 0;
@@ -126,6 +132,7 @@ class AppState extends ChangeNotifier {
         ],
         'saved': savedPlayers.toList(),
         'contacted': contactRequested.toList(),
+        'clubInterests': [for (final c in clubInterests) c.toJson()],
       };
       await prefs.setString(_snapshotKey, jsonEncode(data));
     } catch (e, st) {
@@ -150,6 +157,7 @@ class AppState extends ChangeNotifier {
       ..addAll(Seed.applications());
     savedPlayers.clear();
     contactRequested.clear();
+    clubInterests.clear();
     parentName = null;
     savedRegistrations = 0;
     notifyListeners();
@@ -175,6 +183,9 @@ class AppState extends ChangeNotifier {
     applications
       ..clear()
       ..addAll(d.applications);
+    clubInterests
+      ..clear()
+      ..addAll(_decodeClubInterests(d.settings['club_interests']));
     _locale = Locale(d.settings['lang'] ?? 'ar');
     parentName = d.settings['parent_name'];
     savedRegistrations =
@@ -219,6 +230,9 @@ class AppState extends ChangeNotifier {
   final List<ScoutApplication> applications = [];
   final Set<String> savedPlayers = {};
   final Set<String> contactRequested = {};
+
+  /// اهتمامات الأندية (صفحة الأندية — قريباً)
+  final List<ClubInterest> clubInterests = [];
 
   int savedRegistrations = 0;
   String? parentName;
@@ -288,7 +302,11 @@ class AppState extends ChangeNotifier {
       applications.where((a) => a.status == AppStatus.pending).toList();
 
   Future<Map<String, int>> tableCounts() {
-    if (_db != null) return _d.tableCounts();
+    if (_db != null) {
+      return _d
+          .tableCounts()
+          .then((m) => {...m, 'club_interests': clubInterests.length});
+    }
     return Future.value({
       'players': players.length,
       'videos': players.fold(0, (sum, p) => sum + p.videos.length),
@@ -297,7 +315,40 @@ class AppState extends ChangeNotifier {
       'saved_players': savedPlayers.length,
       'contact_requests': contactRequested.length,
       'scout_applications': applications.length,
+      'club_interests': clubInterests.length,
     });
+  }
+
+  // ---------------- لوحة الكشّاف ----------------
+  /// حالة طلب التواصل الذي أرسله الكشّاف لهذا اللاعب
+  RequestStatus contactStatusFor(String playerId) {
+    for (final r in scoutRequests) {
+      if (r.playerId == playerId && r.name == 'Demo Scout') return r.status;
+    }
+    return RequestStatus.fresh;
+  }
+
+  int requestsWithStatus(RequestStatus s) =>
+      scoutRequests.where((r) => r.status == s).length;
+
+  // ---------------- الأندية ----------------
+  Future<void> submitClubInterest(ClubInterest c) async {
+    clubInterests.insert(0, c);
+    notifyListeners();
+    await _write(() => _d.setSetting('club_interests',
+        jsonEncode([for (final x in clubInterests) x.toJson()])));
+  }
+
+  static List<ClubInterest> _decodeClubInterests(String? raw) {
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return [
+        for (final e in jsonDecode(raw) as List<dynamic>)
+          ClubInterest.fromJson(e as Map<String, dynamic>)
+      ];
+    } catch (_) {
+      return [];
+    }
   }
 
   // ---------------- إجراءات الكشّاف ----------------

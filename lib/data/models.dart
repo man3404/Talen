@@ -172,3 +172,40 @@ class Lists {
 
   static const scoutTypes = ['scout_independent', 'scout_academy', 'scout_club'];
 }
+
+/// تسجيل اهتمام نادٍ (صفحة الأندية — قريباً). ليس حساباً ولا تسجيلاً.
+class ClubInterest {
+  ClubInterest({
+    required this.clubName,
+    required this.country,
+    required this.contactName,
+    required this.email,
+    this.message = '',
+    required this.createdAt,
+  });
+
+  final String clubName;
+  final String country;
+  final String contactName;
+  final String email;
+  final String message;
+  final String createdAt;
+
+  Map<String, dynamic> toJson() => {
+        'club': clubName,
+        'country': country,
+        'contact': contactName,
+        'email': email,
+        'message': message,
+        'createdAt': createdAt,
+      };
+
+  static ClubInterest fromJson(Map<String, dynamic> j) => ClubInterest(
+        clubName: '${j['club'] ?? ''}',
+        country: '${j['country'] ?? ''}',
+        contactName: '${j['contact'] ?? ''}',
+        email: '${j['email'] ?? ''}',
+        message: '${j['message'] ?? ''}',
+        createdAt: '${j['createdAt'] ?? ''}',
+      );
+}

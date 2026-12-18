@@ -212,16 +212,32 @@ class _TopBar extends StatelessWidget {
     return Row(
       children: [
         brand,
-        const SizedBox(width: 24),
-        link('nav_players', keys.players),
-        link('nav_how', keys.how),
-        link('nav_safety', keys.safety),
-        link('nav_scouts', keys.scouts),
-        TextButton(
-          onPressed: () => Navigator.of(context).pushNamed(Routes.dashboard),
-          child: Text(context.t('nav_dashboard'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 16),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                link('nav_players', keys.players),
+                link('nav_how', keys.how),
+                link('nav_safety', keys.safety),
+                link('nav_scouts', keys.scouts),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.dashboard),
+                  child: Text(context.t('nav_dashboard'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.scoutDashboard),
+                  child: Text(context.t('nav_scout_dashboard'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.clubs),
+                  child: Text(context.t('nav_clubs'), style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
         ),
-        const Spacer(),
         IconButton(
           tooltip: context.t('admin_panel'),
           onPressed: () => Navigator.of(context).pushNamed(Routes.admin),
@@ -281,9 +297,14 @@ class _HomeDrawer extends StatelessWidget {
             item(Icons.person_add_alt_1_rounded, 'nav_register_player', () => go(Routes.registerPlayer)),
             item(Icons.badge_outlined, 'nav_register_scout', () => go(Routes.registerScout)),
             item(Icons.dashboard_outlined, 'nav_dashboard', () => go(Routes.dashboard)),
+            item(Icons.travel_explore_rounded, 'nav_scout_dashboard', () => go(Routes.scoutDashboard)),
+            item(Icons.sports_soccer_rounded, 'nav_clubs', () => go(Routes.clubs)),
             item(Icons.video_call_outlined, 'nav_upload', () => go(Routes.upload, 'youssef')),
             item(Icons.account_circle_outlined, 'nav_profile', () => go(Routes.profile, 'youssef')),
             item(Icons.admin_panel_settings_outlined, 'admin_panel', () => go(Routes.admin)),
+            const Divider(color: AppColors.white20),
+            item(Icons.gavel_rounded, 'nav_legal', () => go(Routes.legal)),
+            item(Icons.policy_outlined, 'nav_user_policies', () => go(Routes.userPolicies)),
             item(Icons.restart_alt_rounded, 'reset_demo', () async {
               final app = context.app;
               final messenger = ScaffoldMessenger.of(context);
@@ -869,6 +890,14 @@ class _ScoutsCta extends StatelessWidget {
             iconAfter: true,
             onPressed: () => Navigator.of(context).pushNamed(Routes.registerScout),
           ),
+          const SizedBox(height: 10),
+          AppButton(
+            label: context.t('nav_scout_dashboard'),
+            style: BtnStyle.outlineLight,
+            expand: false,
+            icon: Icons.dashboard_outlined,
+            onPressed: () => Navigator.of(context).pushNamed(Routes.scoutDashboard),
+          ),
           const SizedBox(height: 12),
           Text(context.t('scouts_note'), style: const TextStyle(color: AppColors.white70, fontSize: 12)),
         ],
@@ -938,14 +967,6 @@ class _Footer extends StatelessWidget {
             child: Text(context.t(k), style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
           ),
         );
-    void policy() => showDialog<void>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(context.t('child_policy')),
-            content: Text(context.t('safety_quote')),
-            actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t('close')))],
-          ),
-        );
 
     return Container(
       color: AppColors.white,
@@ -983,8 +1004,11 @@ class _Footer extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(context.t('child_policy'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    link('child_policy', policy),
-                    link('terms', policy),
+                    link('lg_privacy_short', () => Navigator.of(context).pushNamed(Routes.legal, arguments: 0)),
+                    link('lg_terms_short', () => Navigator.of(context).pushNamed(Routes.legal, arguments: 1)),
+                    link('lg_ahkam_short', () => Navigator.of(context).pushNamed(Routes.legal, arguments: 2)),
+                    link('nav_user_policies', () => Navigator.of(context).pushNamed(Routes.userPolicies)),
+                    link('nav_clubs', () => Navigator.of(context).pushNamed(Routes.clubs)),
                   ],
                 ),
                 Column(

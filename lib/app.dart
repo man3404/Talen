@@ -4,12 +4,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/app_state.dart';
 import 'core/theme.dart';
 import 'screens/admin_screen.dart';
+import 'screens/clubs_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/legal_screen.dart';
 import 'screens/parent_dashboard_screen.dart';
 import 'screens/player_profile_screen.dart';
 import 'screens/player_registration_screen.dart';
 import 'screens/register_gateway_screen.dart';
+import 'screens/scout_dashboard_screen.dart';
 import 'screens/scout_registration_screen.dart';
+import 'screens/user_policies_screen.dart';
 import 'screens/video_upload_screen.dart';
 
 class Routes {
@@ -22,6 +26,10 @@ class Routes {
   static const dashboard = '/dashboard';
   static const admin = '/admin';
   static const register = '/register';
+  static const scoutDashboard = '/scout-dashboard';
+  static const clubs = '/clubs';
+  static const legal = '/legal';
+  static const userPolicies = '/user-policies';
 }
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -83,6 +91,14 @@ class TalentScoutApp extends StatelessWidget {
             page = const AdminScreen();
           case Routes.register:
             page = const RegisterGatewayScreen();
+          case Routes.scoutDashboard:
+            page = const ScoutDashboardScreen();
+          case Routes.clubs:
+            page = const ClubsScreen();
+          case Routes.legal:
+            page = LegalScreen(initialDoc: arg is int ? arg : null);
+          case Routes.userPolicies:
+            page = UserPoliciesScreen(initialTab: arg is int ? arg : 0);
           default:
             page = const HomeScreen();
         }

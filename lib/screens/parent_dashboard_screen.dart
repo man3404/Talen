@@ -90,6 +90,16 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppButton(
+                  label: context.t('upol_parent_link'),
+                  style: BtnStyle.gold,
+                  icon: Icons.policy_outlined,
+                  height: 46,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.userPolicies, arguments: 0),
+                ),
+              ),
               for (final c in app.children)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

@@ -66,6 +66,43 @@ class _AdminScreenState extends State<AdminScreen> {
       ],
     );
 
+    final clubs = _Block(
+      icon: Icons.sports_soccer_rounded,
+      title: context.t('cl_admin_title'),
+      count: app.clubInterests.length,
+      children: [
+        if (app.clubInterests.isEmpty) _empty(context.t('cl_admin_empty')),
+        for (final c in app.clubInterests)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.creamCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(c.clubName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                    Text(c.createdAt, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ],
+                ),
+                Text('${c.country} • ${c.contactName}', style: const TextStyle(color: AppColors.muted)),
+                Text(c.email, textDirection: TextDirection.ltr, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                if (c.message.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(c.message, style: const TextStyle(height: 1.5)),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+
     final db = _Block(
       icon: Icons.storage_rounded,
       title: context.t('database'),
@@ -98,7 +135,7 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         const SizedBox(height: 12),
         FutureBuilder<Map<String, int>>(
-          key: ValueKey('$_refresh-${app.players.length}-${app.notices.length}-${app.applications.length}'),
+          key: ValueKey('$_refresh-${app.players.length}-${app.notices.length}-${app.applications.length}-${app.clubInterests.length}'),
           future: app.tableCounts(),
           builder: (context, snap) {
             if (!snap.hasData) {
@@ -173,12 +210,12 @@ class _AdminScreenState extends State<AdminScreen> {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Column(children: [videos, apps])),
+                        Expanded(child: Column(children: [videos, apps, clubs])),
                         const SizedBox(width: 18),
                         Expanded(child: db),
                       ],
                     )
-                  : Column(children: [videos, apps, db]),
+                  : Column(children: [videos, apps, clubs, db]),
             ),
             const SizedBox(height: 30),
           ],
