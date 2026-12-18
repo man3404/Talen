@@ -20,7 +20,7 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
 
   // الخطوة 1: حساب ولي الأمر
   final _parentName = TextEditingController();
-  String? _relation; // rel_father / rel_mother
+  String? _relation; // صلة القرابة: Lists.relations
   String? _country;
   String _accountLang = 'ar';
   final _phone = TextEditingController();
@@ -325,24 +325,13 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
       children: [
         FieldLabel(context.t('parent_full_name'), required: true),
         TextField(controller: _parentName, textInputAction: TextInputAction.next),
-        FieldLabel(context.t('relation'), required: true),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final r in ['rel_father', 'rel_mother'])
-              ChoiceChip(
-                label: Text(context.t(r), style: const TextStyle(fontWeight: FontWeight.w800)),
-                selected: _relation == r,
-                showCheckmark: false,
-                selectedColor: AppColors.green,
-                labelStyle: TextStyle(color: _relation == r ? AppColors.white : AppColors.text),
-                backgroundColor: AppColors.white,
-                shape: StadiumBorder(side: BorderSide(color: _relation == r ? AppColors.green : AppColors.border)),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                onSelected: (_) => setState(() => _relation = r),
-              ),
-          ],
-        ),
+        FieldLabel(context.t('at_relation_q'), required: true),
+        RelationPicker(value: _relation, onChanged: (r) => setState(() => _relation = r)),
+        if (_relation != null && !Lists.isParentRelation(_relation!))
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: DemoNotice(context.t('at_proof_note'), icon: Icons.verified_user_outlined),
+          ),
         FieldLabel(context.t('residence_country'), required: true),
         KeyDropdown(value: _country, keys: Lists.countries, hint: context.t('choose'), onChanged: (v) => setState(() => _country = v)),
         FieldLabel(context.t('account_lang')),

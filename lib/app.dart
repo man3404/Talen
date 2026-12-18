@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/theme.dart';
+import 'screens/add_talent_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/clubs_screen.dart';
 import 'screens/home_screen.dart';
@@ -30,6 +31,7 @@ class Routes {
   static const clubs = '/clubs';
   static const legal = '/legal';
   static const userPolicies = '/user-policies';
+  static const addTalent = '/add-talent';
 }
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -97,6 +99,8 @@ class TalentScoutApp extends StatelessWidget {
             page = const ClubsScreen();
           case Routes.legal:
             page = LegalScreen(initialDoc: arg is int ? arg : null);
+          case Routes.addTalent:
+            page = const AddTalentScreen();
           case Routes.userPolicies:
             page = UserPoliciesScreen(initialTab: arg is int ? arg : 0);
           default:

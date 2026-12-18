@@ -776,4 +776,50 @@ class SuccessPanel extends StatelessWidget {
   }
 }
 
+/// اختيار صلة القرابة بالموهبة (أب، أم، جد، عم، خال…)
+class RelationPicker extends StatelessWidget {
+  const RelationPicker({super.key, required this.value, required this.onChanged, this.relations});
+
+  final String? value;
+  final ValueChanged<String> onChanged;
+  final List<String>? relations;
+
+  static IconData iconFor(String r) => switch (r) {
+        'rel_father' || 'rel_grandfather' => Icons.man_rounded,
+        'rel_mother' || 'rel_grandmother' => Icons.woman_rounded,
+        'rel_uncle_paternal' || 'rel_uncle_maternal' || 'rel_brother' => Icons.person_outline_rounded,
+        'rel_aunt_paternal' || 'rel_aunt_maternal' || 'rel_sister' => Icons.person_outline_rounded,
+        'rel_guardian' => Icons.gavel_rounded,
+        _ => Icons.more_horiz_rounded,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final list = relations ?? const [
+      'rel_father', 'rel_mother', 'rel_grandfather', 'rel_grandmother',
+      'rel_uncle_paternal', 'rel_aunt_paternal', 'rel_uncle_maternal', 'rel_aunt_maternal',
+      'rel_brother', 'rel_sister', 'rel_guardian', 'rel_other',
+    ];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final r in list)
+          ChoiceChip(
+            avatar: Icon(iconFor(r), size: 18, color: value == r ? AppColors.white : AppColors.green),
+            label: Text(context.t(r), style: const TextStyle(fontWeight: FontWeight.w800)),
+            selected: value == r,
+            showCheckmark: false,
+            selectedColor: AppColors.green,
+            labelStyle: TextStyle(color: value == r ? AppColors.white : AppColors.text),
+            backgroundColor: AppColors.white,
+            shape: StadiumBorder(side: BorderSide(color: value == r ? AppColors.green : AppColors.border)),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            onSelected: (_) => onChanged(r),
+          ),
+      ],
+    );
+  }
+}
+
 bool isValidEmail(String v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());

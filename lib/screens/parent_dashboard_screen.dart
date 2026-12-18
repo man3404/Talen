@@ -5,6 +5,7 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
+import 'add_talent_screen.dart';
 
 /// لوحة ولي الأمر (Meta AI5)
 class ParentDashboardScreen extends StatefulWidget {
@@ -34,10 +35,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
           AppCard(child: Text(context.t('no_children'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
         for (final c in app.children) _ChildCard(player: c),
         AppButton(
-          label: context.t('add_child'),
+          label: context.t('at_title'),
           style: BtnStyle.outline,
-          icon: Icons.add_rounded,
-          onPressed: () => Navigator.of(context).pushNamed(Routes.registerPlayer),
+          icon: Icons.person_add_alt_1_rounded,
+          onPressed: () => openAddTalent(context),
         ),
       ],
     );
@@ -350,6 +351,18 @@ class _ChildCard extends StatelessWidget {
                         Expanded(child: Text(context.playerCity(p), style: const TextStyle(color: AppColors.muted))),
                       ],
                     ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        Pill('${context.t('at_your_relation')}: ${relationLabel(context, p.relationKey)}',
+                            icon: Icons.family_restroom_rounded, bg: AppColors.greenSoft, fg: AppColors.green, fontSize: 11.5),
+                        if (needsGuardianProof(p.relationKey))
+                          Pill(context.t('at_proof_pending'),
+                              icon: Icons.hourglass_top_rounded, bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11.5),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -396,6 +409,7 @@ class _ChildCard extends StatelessWidget {
     final name = TextEditingController(text: player.firstName);
     int age = player.age;
     String pos = player.positionKey;
+    String rel = player.relationKey;
 
     showModalBottomSheet<void>(
       context: context,
@@ -405,11 +419,14 @@ class _ChildCard extends StatelessWidget {
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(ctx).bottom + 20),
         child: StatefulBuilder(
-          builder: (ctx, setSheet) => Column(
+          builder: (ctx, setSheet) => SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(context.t('edit_child'), style: AppTheme.display(20)),
+              FieldLabel(context.t('at_relation_q')),
+              RelationPicker(value: rel, onChanged: (r) => setSheet(() => rel = r)),
               FieldLabel(context.t('player_first_name')),
               TextField(controller: name),
               FieldLabel(context.t('age')),
@@ -432,11 +449,12 @@ class _ChildCard extends StatelessWidget {
               AppButton(
                 label: context.t('save'),
                 onPressed: () {
-                  app.updateChild(player.id, firstName: name.text, age: age, positionKey: pos);
+                  app.updateChild(player.id, firstName: name.text, age: age, positionKey: pos, relationKey: rel);
                   Navigator.pop(ctx);
                 },
               ),
             ],
+          ),
           ),
         ),
       ),

@@ -27,6 +27,7 @@ class JsonCodecs {
         'color': p.colorValue,
         'isChild': p.isChild,
         'featured': p.featured,
+        'relationKey': p.relationKey,
         'videos': [for (final v in p.videos) video(v)],
       };
 
@@ -50,6 +51,7 @@ class JsonCodecs {
         colorValue: _i(j['color'], 0xFF13563D),
         isChild: j['isChild'] == true,
         featured: j['featured'] == true,
+        relationKey: _s(j['relationKey']) ?? 'rel_father',
         videos: [
           for (final v in (j['videos'] as List<dynamic>? ?? const [])) videoFrom(v as Map<String, dynamic>),
         ],

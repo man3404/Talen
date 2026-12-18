@@ -339,4 +339,45 @@ const Map<String, List<String>> kStringsExtra = {
     "Si une clause de cette page contredit la loi locale, la loi locale s'applique. Le parent reste responsable de la participation de l'enfant."
   ],
   'upol_parent_link': ["اقرأ سياسة ولي الأمر", "Read the parent policy", "Lire la politique parent"],
+
+  // ---------- إضافة موهبة وصلة القرابة ----------
+  'rel_grandfather': ["الجد", "Grandfather", "Grand-père"],
+  'rel_grandmother': ["الجدة", "Grandmother", "Grand-mère"],
+  'rel_uncle_paternal': ["العم", "Paternal uncle", "Oncle paternel"],
+  'rel_aunt_paternal': ["العمة", "Paternal aunt", "Tante paternelle"],
+  'rel_uncle_maternal': ["الخال", "Maternal uncle", "Oncle maternel"],
+  'rel_aunt_maternal': ["الخالة", "Maternal aunt", "Tante maternelle"],
+  'rel_brother': ["الأخ (بالغ)", "Brother (adult)", "Frère (majeur)"],
+  'rel_sister': ["الأخت (بالغة)", "Sister (adult)", "Sœur (majeure)"],
+  'rel_guardian': ["وصي قانوني", "Legal guardian", "Tuteur légal"],
+  'rel_other': ["أخرى", "Other", "Autre"],
+  'at_title': ["إضافة موهبة", "Add a talent", "Ajouter un talent"],
+  'at_sub': [
+    "حدّد علاقتك بالموهبة ثم أدخل بياناتها الرياضية. يظهر الاسم الأول فقط.",
+    "Choose your relationship to the talent, then enter their football details. Only the first name is shown.",
+    "Indiquez votre lien avec le talent, puis ses informations sportives. Seul le prénom est affiché."
+  ],
+  'at_relation_q': ["ما علاقتك بالموهبة؟", "What is your relationship to the talent?", "Quel est votre lien avec le talent ?"],
+  'at_relation_sub': [
+    "أب، أم، جد، عم، خال… اختر صلة القرابة الصحيحة.",
+    "Father, mother, grandfather, uncle… choose the correct relationship.",
+    "Père, mère, grand-père, oncle… choisissez le bon lien."
+  ],
+  'at_other_relation': ["حدّد صلة القرابة", "Specify the relationship", "Précisez le lien"],
+  'at_other_hint': ["مثال: ابن العم، زوج الأم…", "e.g. cousin, stepfather…", "ex. : cousin, beau-père…"],
+  'at_proof_note': [
+    "لغير الأب والأم: يُطلب إثبات وصاية أو موافقة مكتوبة من الأب أو الأم قبل نشر الملف.",
+    "For anyone other than the father or mother: proof of guardianship or written consent from a parent is required before the profile is published.",
+    "Hors père et mère : une preuve de tutelle ou l'accord écrit d'un parent est requis avant la publication du profil."
+  ],
+  'at_talent_info': ["بيانات الموهبة", "Talent details", "Informations du talent"],
+  'at_consent_guardian': [
+    "أؤكد أنني الأب أو الأم، أو أن لدي وصاية قانونية أو موافقة أحدهما",
+    "I confirm I am the father or mother, or have legal guardianship or a parent's consent",
+    "Je confirme être le père ou la mère, ou avoir la tutelle légale ou l'accord d'un parent"
+  ],
+  'at_submit': ["إضافة الموهبة", "Add talent", "Ajouter le talent"],
+  'at_added': ["تمت إضافة {name} إلى مواهبك.", "{name} was added to your talents.", "{name} a été ajouté à vos talents."],
+  'at_your_relation': ["علاقتك", "Your relation", "Votre lien"],
+  'at_proof_pending': ["بانتظار إثبات الوصاية", "Guardianship proof pending", "Preuve de tutelle en attente"],
 };

@@ -430,6 +430,7 @@ class AppState extends ChangeNotifier {
       colorValue: 0xFF1A5A40,
       isChild: true,
       featured: true,
+      relationKey: relation,
     );
     players.add(player);
     parentName = parent.trim().split(' ').first;
@@ -452,10 +453,44 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
+  /// إضافة موهبة من لوحة ولي الأمر (ولي الأمر مسجّل مسبقاً)
+  Future<String> addTalent({
+    required String relationKey,
+    required String firstName,
+    required int age,
+    required String positionKey,
+    required String countryKey,
+    required String footKey,
+    String city = '',
+    String club = '',
+  }) async {
+    final id = 'child_${DateTime.now().millisecondsSinceEpoch}';
+    final player = Player(
+      id: id,
+      firstName: firstName.trim(),
+      age: age,
+      positionKey: positionKey,
+      cityKey: city.trim().isEmpty ? 'city_unknown' : city.trim(),
+      countryKey: countryKey,
+      footKey: footKey,
+      clubKey: club.trim().isEmpty ? 'no_club' : club.trim(),
+      yearsPlaying: 1,
+      colorValue: 0xFF1A5A40,
+      isChild: true,
+      featured: true,
+      relationKey: relationKey,
+    );
+    players.add(player);
+    notifyListeners();
+    await _write(() => _d.insertPlayer(player));
+    return id;
+  }
+
   void updateChild(String id,
-      {String? firstName, int? age, String? positionKey}) {
+      {String? firstName, int? age, String? positionKey, String? relationKey}) {
     final p = playerById(id);
     if (p == null) return;
+    if (relationKey != null) p.relationKey = relationKey;
     if (firstName != null && firstName.trim().isNotEmpty)
       p.firstName = firstName.trim();
     if (age != null) p.age = age;

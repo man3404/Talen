@@ -26,7 +26,7 @@ class AppDatabase {
   final Database db;
 
   static const fileName = 'talent_scout.db';
-  static const _version = 1;
+  static const _version = 2;
 
   static const tables = [
     'players',
@@ -50,6 +50,12 @@ class AppDatabase {
         onCreate: (db, version) async {
           await _createTables(db);
           await _seed(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          // الإصدار 2: صلة القرابة بالموهبة
+          if (oldVersion < 2) {
+            await db.execute("ALTER TABLE players ADD COLUMN relation_key TEXT DEFAULT 'rel_father'");
+          }
         },
       ),
     );
@@ -81,6 +87,7 @@ class AppDatabase {
         color INTEGER,
         is_child INTEGER NOT NULL DEFAULT 0,
         featured INTEGER NOT NULL DEFAULT 0,
+        relation_key TEXT DEFAULT 'rel_father',
         created_at TEXT
       )''',
       '''CREATE TABLE videos(
@@ -230,7 +237,7 @@ class AppDatabase {
   Future<void> insertPlayer(Player pl) => db.insert('players', _playerToRow(pl, _now()));
 
   Future<void> updatePlayer(Player pl) =>
-      db.update('players', {'first_name': pl.firstName, 'age': pl.age, 'position_key': pl.positionKey}, where: 'id = ?', whereArgs: [pl.id]);
+      db.update('players', {'first_name': pl.firstName, 'age': pl.age, 'position_key': pl.positionKey, 'relation_key': pl.relationKey}, where: 'id = ?', whereArgs: [pl.id]);
 
   Future<void> deletePlayer(String id) async {
     await db.transaction((txn) async {
@@ -315,6 +322,7 @@ class AppDatabase {
         'color': pl.colorValue,
         'is_child': pl.isChild ? 1 : 0,
         'featured': pl.featured ? 1 : 0,
+        'relation_key': pl.relationKey,
         'created_at': createdAt,
       };
 
@@ -340,6 +348,7 @@ class AppDatabase {
         colorValue: _int(r['color'], 0xFF13563D),
         isChild: _int(r['is_child'], 0) == 1,
         featured: _int(r['featured'], 0) == 1,
+        relationKey: (r['relation_key'] as String?) ?? 'rel_father',
         videos: videos,
       );
 

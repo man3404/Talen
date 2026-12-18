@@ -623,12 +623,12 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "سياسة ولي الأمر",
       summary: "يتحكم ولي الأمر في ملف الطفل والموافقة وكل طلب تواصل. لا يُنشر أي محتوى أو يُشارك دون موافقة ولي الأمر.",
-      appliesTo: "أب أو أم لاعب عمره 11–16 عامًا",
+      appliesTo: "الأب أو الأم أو القريب البالغ أو الوصي القانوني للاعب عمره 11–16 عامًا",
       sections: [
-        _S("1. من هو ولي الأمر؟", "يُعترف بالأب أو الأم فقط كولي أمر على هذه المنصة.", [
-          "يحق للأب أو الأم فقط إنشاء ملف الطفل وإدارته.",
-          "يُطلب إثبات الوصاية قبل نشر الملف.",
-          "يرتبط حساب ولي أمر واحد بملف طفل واحد.",
+        _S("1. من هو ولي الأمر؟", "ولي الأمر هو الأب أو الأم، أو قريب بالغ مسؤول عن اللاعب (جد، عم، خال، أخ بالغ…)، أو وصي قانوني.", [
+          "يحدّد ولي الأمر صلة قرابته بكل موهبة عند إضافتها.",
+          "لغير الأب والأم يُطلب إثبات وصاية أو موافقة مكتوبة من الأب أو الأم قبل نشر الملف.",
+          "يمكن لحساب ولي الأمر إدارة أكثر من موهبة.",
           "يجب أن يكون ولي الأمر بالغًا ومسؤولًا عن نشاط الحساب.",
         ]),
         _S("2. مسؤوليات ولي الأمر", "ولي الأمر مسؤول عن ما يُشارك وكيفية استخدام الحساب.", [
@@ -749,12 +749,12 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "Parent Policy",
       summary: "The parent controls the child's profile, consent and every contact request. Nothing is published or shared without parental approval.",
-      appliesTo: "The father or mother of a player aged 11–16",
+      appliesTo: "The father, mother, adult relative or legal guardian of a player aged 11–16",
       sections: [
-        _S("1. Who is the parent?", "Only the father or mother is recognised as the parent on this platform.", [
-          "Only the father or mother may create and manage the child's profile.",
-          "Proof of guardianship is required before the profile is published.",
-          "One parent account is linked to one child profile.",
+        _S("1. Who is the parent?", "The parent is the father or mother, an adult relative responsible for the player (grandfather, uncle, adult brother…), or a legal guardian.", [
+          "The parent states their relationship to each talent when adding them.",
+          "Anyone other than the father or mother must provide proof of guardianship or a parent's written consent before the profile is published.",
+          "One parent account can manage more than one talent.",
           "The parent must be an adult responsible for account activity.",
         ]),
         _S("2. Parent responsibilities", "The parent is responsible for what is shared and how the account is used.", [
@@ -875,12 +875,12 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "Politique parent",
       summary: "Le parent contrôle le profil de l'enfant, le consentement et chaque demande de contact. Rien n'est publié ni partagé sans son accord.",
-      appliesTo: "Le père ou la mère d'un joueur de 11 à 16 ans",
+      appliesTo: "Le père, la mère, un proche majeur ou le tuteur légal d'un joueur de 11 à 16 ans",
       sections: [
-        _S("1. Qui est le parent ?", "Seuls le père ou la mère sont reconnus comme parent sur la plateforme.", [
-          "Seuls le père ou la mère peuvent créer et gérer le profil de l'enfant.",
-          "Une preuve de tutelle est demandée avant la publication du profil.",
-          "Un compte parent est lié à un seul profil d'enfant.",
+        _S("1. Qui est le parent ?", "Le parent est le père ou la mère, un proche majeur responsable du joueur (grand-père, oncle, frère majeur…) ou un tuteur légal.", [
+          "Le parent indique son lien avec chaque talent lors de l'ajout.",
+          "Hors père et mère, une preuve de tutelle ou l'accord écrit d'un parent est requis avant la publication du profil.",
+          "Un compte parent peut gérer plusieurs talents.",
           "Le parent doit être majeur et responsable de l'activité du compte.",
         ]),
         _S("2. Responsabilités du parent", "Le parent est responsable de ce qui est partagé et de l'usage du compte.", [

@@ -53,6 +53,7 @@ class Player {
     this.colorValue = 0xFF13563D,
     this.isChild = false,
     this.featured = false,
+    this.relationKey = 'rel_father',
     List<PlayerVideo>? videos,
   }) : videos = videos ?? [];
 
@@ -79,6 +80,9 @@ class Player {
 
   /// يظهر في "لاعبون مميزون"
   final bool featured;
+
+  /// صلة ولي الأمر بالموهبة (أب، أم، جد، عم، خال…)
+  String relationKey;
   final List<PlayerVideo> videos;
 
   Color get color => Color(colorValue);
@@ -171,6 +175,16 @@ class Lists {
   static const ages = [11, 12, 13, 14, 15, 16];
 
   static const scoutTypes = ['scout_independent', 'scout_academy', 'scout_club'];
+
+  /// صلة القرابة بالموهبة
+  static const relations = [
+    'rel_father', 'rel_mother', 'rel_grandfather', 'rel_grandmother',
+    'rel_uncle_paternal', 'rel_aunt_paternal', 'rel_uncle_maternal', 'rel_aunt_maternal',
+    'rel_brother', 'rel_sister', 'rel_guardian', 'rel_other',
+  ];
+
+  /// الأب والأم لا يحتاجان إثبات وصاية إضافي
+  static bool isParentRelation(String r) => r == 'rel_father' || r == 'rel_mother';
 }
 
 /// تسجيل اهتمام نادٍ (صفحة الأندية — قريباً). ليس حساباً ولا تسجيلاً.
