@@ -1151,7 +1151,7 @@ class _SavedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final saved = [for (final id in app.savedPlayers) app.playerById(id)].whereType<Player>().toList();
+    final saved = [for (final id in app.savedPlayers) app.playerById(id)].whereType<Player>().where((p) => p.verified).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

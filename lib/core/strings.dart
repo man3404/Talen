@@ -364,7 +364,7 @@ const Map<String, List<String>> kStrings = {
     "Parent account · the video is shown only after moderator approval",
     "Compte parent · la vidéo n'est visible qu'après validation"
   ],
-  'upload_demo': ["عرض تجريبي فقط · لا يتم رفع أي ملف حقيقي.", "Demo only · no real file is uploaded.", "Démo · aucun fichier réel n'est envoyé."],
+  'upload_demo': ["عرض تجريبي · يُحفظ الفيديو على هذا الجهاز فقط", "Demo · the video is stored on this device only", "Démo · la vidéo reste sur cet appareil"],
   'up_s1': ["اختيار الفيديو", "Choose video", "Choisir la vidéo"],
   'up_s2': ["الفحوصات والموافقة", "Checks & consent", "Contrôles et accord"],
   'up_s3': ["الإرسال والحالة", "Submit & status", "Envoi et statut"],
@@ -374,8 +374,8 @@ const Map<String, List<String>> kStrings = {
     "Pick one clip that shows {name}'s skills on the pitch only.",
     "Choisissez un extrait montrant {name} uniquement sur le terrain."
   ],
-  'drop_here': ["اسحب المقطع هنا أو اختر ملفاً تجريبياً", "Drop the clip here or pick a demo file", "Déposez l'extrait ou choisissez un fichier de démo"],
-  'pick_demo_file': ["اختر ملفاً تجريبياً", "Pick a demo file", "Choisir un fichier de démo"],
+  'drop_here': ["اختر مقطع فيديو من جهازك", "Choose a video from your device", "Choisissez une vidéo sur votre appareil"],
+  'pick_demo_file': ["اختيار فيديو", "Choose video", "Choisir une vidéo"],
   'upload_rules': [
     "صيغة MP4 فقط · الحد الأقصى 100 ميجابايت · المدة من 60 إلى 90 ثانية",
     "MP4 only · max 100 MB · 60 to 90 seconds",

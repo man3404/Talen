@@ -5,7 +5,9 @@ import 'core/app_state.dart';
 import 'core/theme.dart';
 import 'screens/add_talent_screen.dart';
 import 'screens/admin_screen.dart';
+import 'screens/admin_verification_screen.dart';
 import 'screens/clubs_screen.dart';
+import 'screens/guardian_verification_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/legal_screen.dart';
 import 'screens/parent_dashboard_screen.dart';
@@ -32,6 +34,8 @@ class Routes {
   static const legal = '/legal';
   static const userPolicies = '/user-policies';
   static const addTalent = '/add-talent';
+  static const verifyGuardian = '/verify-guardian';
+  static const adminVerify = '/admin-verify';
 }
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -101,6 +105,10 @@ class TalentScoutApp extends StatelessWidget {
             page = LegalScreen(initialDoc: arg is int ? arg : null);
           case Routes.addTalent:
             page = const AddTalentScreen();
+          case Routes.verifyGuardian:
+            page = GuardianVerificationScreen(childId: arg is String ? arg : null);
+          case Routes.adminVerify:
+            page = const AdminVerificationScreen();
           case Routes.userPolicies:
             page = UserPoliciesScreen(initialTab: arg is int ? arg : 0);
           default:

@@ -28,6 +28,7 @@ class JsonCodecs {
         'isChild': p.isChild,
         'featured': p.featured,
         'relationKey': p.relationKey,
+        'verified': p.verified,
         'videos': [for (final v in p.videos) video(v)],
       };
 
@@ -52,6 +53,9 @@ class JsonCodecs {
         isChild: j['isChild'] == true,
         featured: j['featured'] == true,
         relationKey: _s(j['relationKey']) ?? 'rel_father',
+        // نسخ محفوظة قبل إضافة التحقق: يبقى الملف ظاهراً إلا إذا كان ينقصه إثبات الوصاية
+        verified: (j['verified'] as bool?) ??
+            (j['isChild'] != true || Lists.isParentRelation(_s(j['relationKey']) ?? 'rel_father')),
         videos: [
           for (final v in (j['videos'] as List<dynamic>? ?? const [])) videoFrom(v as Map<String, dynamic>),
         ],
@@ -65,6 +69,7 @@ class JsonCodecs {
         'status': v.status.name,
         'highlight': v.highlight,
         'description': v.description,
+        'source': v.source,
       };
 
   static PlayerVideo videoFrom(Map<String, dynamic> j) => PlayerVideo(
@@ -75,6 +80,7 @@ class JsonCodecs {
         status: VideoStatus.values.asNameMap()[j['status']] ?? VideoStatus.pending,
         highlight: j['highlight'] == true,
         description: _s(j['description']),
+        source: _s(j['source']),
       );
 
   static Map<String, Object?> request(ScoutRequest r) => {

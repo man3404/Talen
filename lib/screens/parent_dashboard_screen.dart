@@ -358,7 +358,8 @@ class _ChildCard extends StatelessWidget {
                       children: [
                         Pill('${context.t('at_your_relation')}: ${relationLabel(context, p.relationKey)}',
                             icon: Icons.family_restroom_rounded, bg: AppColors.greenSoft, fg: AppColors.green, fontSize: 11.5),
-                        if (needsGuardianProof(p.relationKey))
+                        _VerifyPill(player: p),
+                        if (!p.verified && needsGuardianProof(p.relationKey))
                           Pill(context.t('at_proof_pending'),
                               icon: Icons.hourglass_top_rounded, bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11.5),
                       ],
@@ -368,6 +369,7 @@ class _ChildCard extends StatelessWidget {
               ),
             ],
           ),
+          _VerifyAction(player: p),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -427,6 +429,11 @@ class _ChildCard extends StatelessWidget {
               Text(context.t('edit_child'), style: AppTheme.display(20)),
               FieldLabel(context.t('at_relation_q')),
               RelationPicker(value: rel, onChanged: (r) => setSheet(() => rel = r)),
+              if (player.verified && rel != player.relationKey)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: DemoNotice(context.t('gv_edit_relation'), icon: Icons.visibility_off_outlined),
+                ),
               FieldLabel(context.t('player_first_name')),
               TextField(controller: name),
               FieldLabel(context.t('age')),
@@ -457,6 +464,65 @@ class _ChildCard extends StatelessWidget {
           ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// حالة تحقق ولي الأمر لهذا الطفل
+class _VerifyPill extends StatelessWidget {
+  const _VerifyPill({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    if (player.verified) {
+      return Pill(context.t('gv_st_ok'),
+          icon: Icons.verified_rounded, bg: AppColors.successSoft, fg: AppColors.success, fontSize: 11.5);
+    }
+    return switch (context.app.verificationFor(player.id)?.status) {
+      AppStatus.pending => Pill(context.t('gv_st_pending'),
+          icon: Icons.schedule_rounded, bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11.5),
+      AppStatus.rejected => Pill(context.t('gv_st_rejected'),
+          icon: Icons.cancel_outlined, bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11.5),
+      _ => Pill(context.t('gv_st_none'),
+          icon: Icons.visibility_off_outlined, bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11.5),
+    };
+  }
+}
+
+/// سبب الرفض (إن وجد) وزر إرسال طلب التحقق
+class _VerifyAction extends StatelessWidget {
+  const _VerifyAction({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final request = context.app.verificationFor(player.id);
+    if (player.verified || request?.status == AppStatus.pending) return const SizedBox.shrink();
+    final rejected = request != null && request.status == AppStatus.rejected;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (rejected)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '${context.t('av_reason_q')}: ${context.t(request.reasonKey)}${request.note.isEmpty ? '' : '\n${request.note}'}',
+                style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w700, height: 1.5),
+              ),
+            ),
+          AppButton(
+            label: context.t(rejected ? 'gv_cta_again' : 'gv_cta'),
+            icon: Icons.verified_user_outlined,
+            height: 46,
+            onPressed: () => Navigator.of(context).pushNamed(Routes.verifyGuardian, arguments: player.id),
+          ),
+        ],
       ),
     );
   }
@@ -570,8 +636,8 @@ class _NoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (IconData icon, Color fg, Color bg) = switch (notice.type) {
-      NoticeType.videoApproved => (Icons.check_rounded, AppColors.success, AppColors.successSoft),
-      NoticeType.videoRejected => (Icons.close_rounded, AppColors.danger, AppColors.dangerSoft),
+      NoticeType.videoApproved || NoticeType.verifyApproved => (Icons.check_rounded, AppColors.success, AppColors.successSoft),
+      NoticeType.videoRejected || NoticeType.verifyRejected => (Icons.close_rounded, AppColors.danger, AppColors.dangerSoft),
       NoticeType.scoutRequest => (Icons.notifications_none_rounded, AppColors.goldText, AppColors.goldSoft),
     };
     return AppCard(

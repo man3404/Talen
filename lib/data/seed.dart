@@ -130,4 +130,72 @@ class Seed {
           createdAt: '2026-12-12',
         ),
       ];
+
+  /// طلبات تحقق أولياء الأمور (الأحدث أولاً). الأسماء خيالية ومفاتيحها في strings_verify.dart
+  static List<GuardianVerification> verifications() {
+    final now = DateTime.now();
+    String ago(int minutes) => now.subtract(Duration(minutes: minutes)).toIso8601String();
+
+    GuardianVerification v(
+      int number,
+      String guardian,
+      String relation,
+      String child,
+      int age,
+      String position,
+      String city,
+      String country,
+      int minutesAgo, {
+      String? docName,
+      AppStatus status = AppStatus.pending,
+      String reason = '',
+      int reviewSeconds = 0,
+    }) =>
+        GuardianVerification(
+          id: 'VR-$number',
+          guardianName: guardian,
+          nameOnDoc: docName ?? guardian,
+          relationKey: relation,
+          childName: child,
+          childAge: age,
+          positionKey: position,
+          cityKey: city,
+          countryKey: country,
+          email: 'guardian$number@example.com',
+          phone: '+000 000 00$number',
+          videoSeconds: 24,
+          status: status,
+          reasonKey: reason,
+          createdAt: ago(minutesAgo),
+          reviewedAt: status == AppStatus.pending ? '' : now.toIso8601String(),
+          reviewSeconds: reviewSeconds,
+        );
+
+    return [
+      v(1042, 'vn_karim', 'rel_father', 'vc_yassine', 13, 'pos_mid', 'city_casablanca', 'c_ma', 35, docName: 'vn_karim_doc'),
+      v(1041, 'vn_salma', 'rel_mother', 'vc_adam', 11, 'pos_fwd', 'city_tunis', 'c_tn', 70),
+      v(1040, 'vn_omar', 'rel_father', 'vc_nour', 15, 'pos_gk', 'city_cairo', 'c_eg', 105),
+      v(1039, 'vn_marie', 'rel_mother', 'vc_luca', 12, 'pos_def', 'city_lyon', 'c_fr', 990),
+      v(1038, 'vn_nadia', 'rel_mother', 'vc_rayan', 14, 'pos_rw', 'city_algiers', 'c_dz', 1085, docName: 'vn_nadia_doc'),
+      v(1037, 'vn_youssef', 'rel_father', 'vc_elias', 16, 'pos_lw', 'city_rabat', 'c_ma', 1140,
+          status: AppStatus.approved, reviewSeconds: 380),
+      v(1036, 'vn_fatima', 'rel_mother', 'vc_sofia', 14, 'pos_mid', 'city_oran', 'c_dz', 1170,
+          status: AppStatus.approved, reviewSeconds: 420),
+      v(1035, 'vn_hassan', 'rel_father', 'vc_moussa', 13, 'pos_fwd', 'city_dakar', 'c_sn', 1210,
+          status: AppStatus.rejected, reason: 'rr_doc_unclear', reviewSeconds: 400),
+    ];
+  }
+
+  /// سجل التدقيق المطابق للطلبات المُراجَعة أعلاه
+  static List<VerifyAudit> verifyAudits() => [
+        for (final v in verifications())
+          if (v.status != AppStatus.pending)
+            VerifyAudit(
+              id: 'seed_${v.id}',
+              requestId: v.id,
+              approved: v.status == AppStatus.approved,
+              reasonKey: v.reasonKey,
+              at: v.reviewedAt,
+            ),
+      ];
 }

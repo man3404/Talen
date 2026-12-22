@@ -4,7 +4,7 @@ enum VideoStatus { approved, pending, rejected }
 
 enum RequestStatus { fresh, accepted, rejected }
 
-enum NoticeType { videoApproved, videoRejected, scoutRequest }
+enum NoticeType { videoApproved, videoRejected, scoutRequest, verifyApproved, verifyRejected }
 
 /// حالة طلب تسجيل الكشّاف (تراجعه الإدارة)
 enum AppStatus { pending, approved, rejected }
@@ -18,6 +18,7 @@ class PlayerVideo {
     this.highlight = false,
     this.customTitle,
     this.description,
+    this.source,
   });
 
   /// رقم السجل في قاعدة البيانات
@@ -30,6 +31,9 @@ class PlayerVideo {
   VideoStatus status;
   final bool highlight;
   final String? description;
+
+  /// مفتاح الملف المحفوظ (video_store.dart) — null للفيديوهات التجريبية بلا ملف
+  final String? source;
 }
 
 class Player {
@@ -54,6 +58,7 @@ class Player {
     this.isChild = false,
     this.featured = false,
     this.relationKey = 'rel_father',
+    this.verified = true,
     List<PlayerVideo>? videos,
   }) : videos = videos ?? [];
 
@@ -83,6 +88,9 @@ class Player {
 
   /// صلة ولي الأمر بالموهبة (أب، أم، جد، عم، خال…)
   String relationKey;
+
+  /// هل اعتمدت الإدارة تحقق ولي الأمر؟ لا يظهر الملف للكشافين قبل ذلك
+  bool verified;
   final List<PlayerVideo> videos;
 
   Color get color => Color(colorValue);
@@ -185,6 +193,12 @@ class Lists {
 
   /// الأب والأم لا يحتاجان إثبات وصاية إضافي
   static bool isParentRelation(String r) => r == 'rel_father' || r == 'rel_mother';
+
+  /// أنواع وثائق هوية ولي الأمر
+  static const idDocs = ['doc_national_id', 'doc_passport', 'doc_residence'];
+
+  /// أسباب رفض طلب التحقق
+  static const rejectReasons = ['rr_mismatch', 'rr_doc_unclear', 'rr_video_unclear', 'rr_statement', 'rr_no_proof', 'rr_other'];
 }
 
 /// تسجيل اهتمام نادٍ (صفحة الأندية — قريباً). ليس حساباً ولا تسجيلاً.
@@ -221,5 +235,157 @@ class ClubInterest {
         email: '${j['email'] ?? ''}',
         message: '${j['message'] ?? ''}',
         createdAt: '${j['createdAt'] ?? ''}',
+      );
+}
+
+/// طلب تحقق ولي الأمر: بياناته + وثيقته + فيديو الإقرار (تراجعه الإدارة)
+class GuardianVerification {
+  GuardianVerification({
+    required this.id,
+    this.playerId,
+    required this.guardianName,
+    required this.nameOnDoc,
+    required this.relationKey,
+    required this.childName,
+    required this.childAge,
+    required this.positionKey,
+    required this.cityKey,
+    required this.countryKey,
+    this.email = '',
+    this.phone = '',
+    this.docType = 'doc_national_id',
+    this.hasProof = false,
+    this.videoSeconds = 0,
+    this.status = AppStatus.pending,
+    this.reasonKey = '',
+    this.note = '',
+    required this.createdAt,
+    this.reviewedAt = '',
+    this.reviewSeconds = 0,
+  });
+
+  /// مثل VR-1042
+  final String id;
+
+  /// ملف الطفل المرتبط (null في البيانات التجريبية)
+  final String? playerId;
+  final String guardianName;
+
+  /// الاسم كما كتبه ولي الأمر من وثيقته — يُقارن بـ guardianName
+  final String nameOnDoc;
+  final String relationKey;
+  final String childName;
+  final int childAge;
+  final String positionKey;
+  final String cityKey;
+  final String countryKey;
+  final String email;
+  final String phone;
+  final String docType;
+
+  /// أُرفق إثبات وصاية (لغير الأب والأم)
+  final bool hasProof;
+  final int videoSeconds;
+  AppStatus status;
+  String reasonKey;
+  String note;
+
+  /// ISO 8601
+  final String createdAt;
+  String reviewedAt;
+  int reviewSeconds;
+
+  /// تنبيه: الاسم في النموذج لا يطابق الاسم في الوثيقة
+  bool get mismatch => !sameName(guardianName, nameOnDoc);
+
+  static bool sameName(String a, String b) => _normalize(a) == _normalize(b);
+
+  static String _normalize(String v) => v
+      .toLowerCase()
+      .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  /// المفاتيح نفسها هي أعمدة جدول verification_requests وحقول JSON
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'player_id': playerId,
+        'guardian_name': guardianName,
+        'name_on_doc': nameOnDoc,
+        'relation_key': relationKey,
+        'child_name': childName,
+        'child_age': childAge,
+        'position_key': positionKey,
+        'city_key': cityKey,
+        'country_key': countryKey,
+        'email': email,
+        'phone': phone,
+        'doc_type': docType,
+        'has_proof': hasProof ? 1 : 0,
+        'video_seconds': videoSeconds,
+        'status': status.name,
+        'reason_key': reasonKey,
+        'note': note,
+        'created_at': createdAt,
+        'reviewed_at': reviewedAt,
+        'review_seconds': reviewSeconds,
+      };
+
+  static GuardianVerification fromMap(Map<String, Object?> m) {
+    String s(String k, [String fallback = '']) => (m[k] as String?) ?? fallback;
+    int i(String k, [int fallback = 0]) => (m[k] as num?)?.toInt() ?? fallback;
+    return GuardianVerification(
+      id: s('id'),
+      playerId: m['player_id'] as String?,
+      guardianName: s('guardian_name'),
+      nameOnDoc: s('name_on_doc'),
+      relationKey: s('relation_key', 'rel_guardian'),
+      childName: s('child_name'),
+      childAge: i('child_age', 12),
+      positionKey: s('position_key', 'pos_mid'),
+      cityKey: s('city_key', 'city_unknown'),
+      countryKey: s('country_key', 'c_other'),
+      email: s('email'),
+      phone: s('phone'),
+      docType: s('doc_type', 'doc_national_id'),
+      hasProof: i('has_proof') == 1,
+      videoSeconds: i('video_seconds'),
+      status: AppStatus.values.asNameMap()[m['status']] ?? AppStatus.pending,
+      reasonKey: s('reason_key'),
+      note: s('note'),
+      createdAt: s('created_at'),
+      reviewedAt: s('reviewed_at'),
+      reviewSeconds: i('review_seconds'),
+    );
+  }
+}
+
+/// سطر في سجل التدقيق. لا يحوي أسماء حتى يبقى السجل بعد حذف ملف الطفل
+class VerifyAudit {
+  const VerifyAudit({required this.id, required this.requestId, required this.approved, this.reasonKey = '', required this.at});
+
+  final String id;
+  final String requestId;
+  final bool approved;
+  final String reasonKey;
+  final String at;
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'request_id': requestId,
+        'approved': approved ? 1 : 0,
+        'reason_key': reasonKey,
+        'at': at,
+      };
+
+  static VerifyAudit fromMap(Map<String, Object?> m) => VerifyAudit(
+        id: '${m['id']}',
+        requestId: '${m['request_id']}',
+        approved: (m['approved'] as num?)?.toInt() == 1,
+        reasonKey: (m['reason_key'] as String?) ?? '',
+        at: (m['at'] as String?) ?? '',
       );
 }

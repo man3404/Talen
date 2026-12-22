@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
 import '../widgets/player_card.dart';
+import '../widgets/video_box.dart';
 
 /// الملف الشخصي للاعب كما يراه الكشّاف (Meta AI2 / AI6)
 class PlayerProfileScreen extends StatelessWidget {
@@ -251,6 +252,10 @@ class _Videos extends StatelessWidget {
   final Player player;
 
   void _play(BuildContext context, PlayerVideo v) {
+    if (v.source != null) {
+      showVideoDialog(context, v);
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(

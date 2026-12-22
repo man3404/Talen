@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/db/app_database.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
+import '../widgets/video_box.dart';
 
 /// لوحة الإدارة التجريبية: مراجعة الفيديوهات وطلبات الكشافين + حالة قاعدة البيانات
 class AdminScreen extends StatefulWidget {
@@ -45,6 +47,21 @@ class _AdminScreenState extends State<AdminScreen> {
   Widget build(BuildContext context) {
     final app = context.app;
     final wide = MediaQuery.sizeOf(context).width >= 980;
+
+    final verify = _Block(
+      icon: Icons.verified_user_outlined,
+      title: context.t('av_h1'),
+      count: app.pendingVerifications.length,
+      children: [
+        AppButton(
+          label: context.t('av_queue'),
+          style: BtnStyle.gold,
+          icon: Icons.fact_check_outlined,
+          height: 46,
+          onPressed: () => Navigator.of(context).pushNamed(Routes.adminVerify),
+        ),
+      ],
+    );
 
     final videos = _Block(
       icon: Icons.video_library_outlined,
@@ -135,7 +152,7 @@ class _AdminScreenState extends State<AdminScreen> {
           ),
         const SizedBox(height: 12),
         FutureBuilder<Map<String, int>>(
-          key: ValueKey('$_refresh-${app.players.length}-${app.notices.length}-${app.applications.length}-${app.clubInterests.length}'),
+          key: ValueKey('$_refresh-${app.players.length}-${app.notices.length}-${app.applications.length}-${app.clubInterests.length}-${app.verifications.length}-${app.verifyAudits.length}'),
           future: app.tableCounts(),
           builder: (context, snap) {
             if (!snap.hasData) {
@@ -210,12 +227,12 @@ class _AdminScreenState extends State<AdminScreen> {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Column(children: [videos, apps, clubs])),
+                        Expanded(child: Column(children: [verify, videos, apps, clubs])),
                         const SizedBox(width: 18),
                         Expanded(child: db),
                       ],
                     )
-                  : Column(children: [videos, apps, clubs, db]),
+                  : Column(children: [verify, videos, apps, clubs, db]),
             ),
             const SizedBox(height: 30),
           ],
@@ -305,6 +322,16 @@ class _VideoTile extends StatelessWidget {
               child: Text('“${video.description}”', style: const TextStyle(color: AppColors.muted, fontStyle: FontStyle.italic)),
             ),
           const SizedBox(height: 10),
+          if (video.source != null) ...[
+            AppButton(
+              label: context.t('watch'),
+              style: BtnStyle.gold,
+              icon: Icons.play_arrow_rounded,
+              height: 42,
+              onPressed: () => showVideoDialog(context, video),
+            ),
+            const SizedBox(height: 10),
+          ],
           Row(
             children: [
               Expanded(

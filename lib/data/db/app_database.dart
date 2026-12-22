@@ -17,6 +17,8 @@ typedef LoadedData = ({
   Set<String> contacted,
   List<ScoutApplication> applications,
   Map<String, String> settings,
+  List<GuardianVerification> verifications,
+  List<VerifyAudit> verifyAudits,
 });
 
 /// قاعدة بيانات SQLite محلية (talent_scout.db)
@@ -26,7 +28,7 @@ class AppDatabase {
   final Database db;
 
   static const fileName = 'talent_scout.db';
-  static const _version = 2;
+  static const _version = 4;
 
   static const tables = [
     'players',
@@ -37,6 +39,8 @@ class AppDatabase {
     'contact_requests',
     'scout_applications',
     'parent_accounts',
+    'verification_requests',
+    'verification_audit',
     'settings',
   ];
 
@@ -56,6 +60,20 @@ class AppDatabase {
           if (oldVersion < 2) {
             await db.execute("ALTER TABLE players ADD COLUMN relation_key TEXT DEFAULT 'rel_father'");
           }
+          // الإصدار 3: تحقق ولي الأمر. الملفات القديمة تبقى ظاهرة إلا ما ينقصه إثبات الوصاية
+          if (oldVersion < 3) {
+            await db.execute('ALTER TABLE players ADD COLUMN verified INTEGER NOT NULL DEFAULT 1');
+            await db.execute(
+                "UPDATE players SET verified = 0 WHERE is_child = 1 AND relation_key NOT IN ('rel_father', 'rel_mother')");
+            for (final s in _verificationTables) {
+              await db.execute(s);
+            }
+            await _seedVerifications(db);
+          }
+          // الإصدار 4: ملف الفيديو الحقيقي
+          if (oldVersion < 4) {
+            await db.execute('ALTER TABLE videos ADD COLUMN source TEXT');
+          }
         },
       ),
     );
@@ -65,6 +83,39 @@ class AppDatabase {
   // ======================================================================
   // الجداول
   // ======================================================================
+  static const _verificationTables = [
+    '''CREATE TABLE verification_requests(
+      id TEXT PRIMARY KEY,
+      player_id TEXT,
+      guardian_name TEXT NOT NULL,
+      name_on_doc TEXT,
+      relation_key TEXT,
+      child_name TEXT,
+      child_age INTEGER,
+      position_key TEXT,
+      city_key TEXT,
+      country_key TEXT,
+      email TEXT,
+      phone TEXT,
+      doc_type TEXT,
+      has_proof INTEGER NOT NULL DEFAULT 0,
+      video_seconds INTEGER,
+      status TEXT NOT NULL,
+      reason_key TEXT,
+      note TEXT,
+      created_at TEXT,
+      reviewed_at TEXT,
+      review_seconds INTEGER
+    )''',
+    '''CREATE TABLE verification_audit(
+      id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL,
+      approved INTEGER NOT NULL,
+      reason_key TEXT,
+      at TEXT
+    )''',
+  ];
+
   static Future<void> _createTables(DatabaseExecutor db) async {
     const statements = [
       '''CREATE TABLE players(
@@ -88,6 +139,7 @@ class AppDatabase {
         is_child INTEGER NOT NULL DEFAULT 0,
         featured INTEGER NOT NULL DEFAULT 0,
         relation_key TEXT DEFAULT 'rel_father',
+        verified INTEGER NOT NULL DEFAULT 1,
         created_at TEXT
       )''',
       '''CREATE TABLE videos(
@@ -99,6 +151,7 @@ class AppDatabase {
         status TEXT NOT NULL,
         highlight INTEGER NOT NULL DEFAULT 0,
         description TEXT,
+        source TEXT,
         created_at TEXT
       )''',
       'CREATE INDEX idx_videos_player ON videos(player_id)',
@@ -151,7 +204,7 @@ class AppDatabase {
       )''',
       'CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)',
     ];
-    for (final s in statements) {
+    for (final s in [...statements, ..._verificationTables]) {
       await db.execute(s);
     }
   }
@@ -173,6 +226,16 @@ class AppDatabase {
     }
     for (final a in Seed.applications()) {
       await db.insert('scout_applications', _applicationToRow(a));
+    }
+    await _seedVerifications(db);
+  }
+
+  static Future<void> _seedVerifications(DatabaseExecutor db) async {
+    for (final v in Seed.verifications().reversed) {
+      await db.insert('verification_requests', v.toMap());
+    }
+    for (final a in Seed.verifyAudits().reversed) {
+      await db.insert('verification_audit', a.toMap());
     }
   }
 
@@ -217,6 +280,13 @@ class AppDatabase {
     final applications = [for (final r in await db.query('scout_applications', orderBy: 'id DESC')) _applicationFromRow(r)];
     final settings = {for (final r in await db.query('settings')) (r['key'] as String): (r['value'] as String?) ?? ''};
 
+    final verifications = [
+      for (final r in await db.query('verification_requests', orderBy: 'rowid DESC')) GuardianVerification.fromMap(r)
+    ];
+    final verifyAudits = [
+      for (final r in await db.query('verification_audit', orderBy: 'rowid DESC')) VerifyAudit.fromMap(r)
+    ];
+
     return (
       players: players,
       requests: requests,
@@ -225,6 +295,8 @@ class AppDatabase {
       contacted: contacted,
       applications: applications,
       settings: settings,
+      verifications: verifications,
+      verifyAudits: verifyAudits,
     );
   }
 
@@ -237,7 +309,7 @@ class AppDatabase {
   Future<void> insertPlayer(Player pl) => db.insert('players', _playerToRow(pl, _now()));
 
   Future<void> updatePlayer(Player pl) =>
-      db.update('players', {'first_name': pl.firstName, 'age': pl.age, 'position_key': pl.positionKey, 'relation_key': pl.relationKey}, where: 'id = ?', whereArgs: [pl.id]);
+      db.update('players', {'first_name': pl.firstName, 'age': pl.age, 'position_key': pl.positionKey, 'relation_key': pl.relationKey, 'verified': pl.verified ? 1 : 0}, where: 'id = ?', whereArgs: [pl.id]);
 
   Future<void> deletePlayer(String id) async {
     await db.transaction((txn) async {
@@ -245,6 +317,7 @@ class AppDatabase {
       await txn.delete('saved_players', where: 'player_id = ?', whereArgs: [id]);
       await txn.delete('contact_requests', where: 'player_id = ?', whereArgs: [id]);
       await txn.delete('scout_requests', where: 'player_id = ?', whereArgs: [id]);
+      await txn.delete('verification_requests', where: 'player_id = ?', whereArgs: [id]);
       await txn.delete('players', where: 'id = ?', whereArgs: [id]);
     });
   }
@@ -276,6 +349,21 @@ class AppDatabase {
 
   Future<void> setApplicationStatus(int id, AppStatus status) =>
       db.update('scout_applications', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
+
+  // ---------------- تحقق ولي الأمر ----------------
+  Future<void> insertVerification(GuardianVerification v) => db.insert('verification_requests', v.toMap());
+
+  Future<void> deletePendingVerification(String playerId) =>
+      db.delete('verification_requests', where: 'player_id = ? AND status = ?', whereArgs: [playerId, AppStatus.pending.name]);
+
+  /// يحفظ القرار وسطر التدقيق وحالة ملف الطفل معاً
+  Future<void> saveVerificationReview(GuardianVerification v, VerifyAudit audit) => db.transaction((txn) async {
+        await txn.update('verification_requests', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
+        await txn.insert('verification_audit', audit.toMap());
+        if (v.playerId != null && v.status == AppStatus.approved) {
+          await txn.update('players', {'verified': 1}, where: 'id = ?', whereArgs: [v.playerId]);
+        }
+      });
 
   Future<void> insertParentAccount({
     required String fullName,
@@ -323,6 +411,7 @@ class AppDatabase {
         'is_child': pl.isChild ? 1 : 0,
         'featured': pl.featured ? 1 : 0,
         'relation_key': pl.relationKey,
+        'verified': pl.verified ? 1 : 0,
         'created_at': createdAt,
       };
 
@@ -349,6 +438,7 @@ class AppDatabase {
         isChild: _int(r['is_child'], 0) == 1,
         featured: _int(r['featured'], 0) == 1,
         relationKey: (r['relation_key'] as String?) ?? 'rel_father',
+        verified: _int(r['verified'], 1) == 1,
         videos: videos,
       );
 
@@ -360,6 +450,7 @@ class AppDatabase {
         'status': v.status.name,
         'highlight': v.highlight ? 1 : 0,
         'description': v.description,
+        'source': v.source,
         'created_at': createdAt,
       };
 
@@ -371,6 +462,7 @@ class AppDatabase {
         status: VideoStatus.values.asNameMap()[r['status']] ?? VideoStatus.pending,
         highlight: _int(r['highlight'], 0) == 1,
         description: r['description'] as String?,
+        source: r['source'] as String?,
       );
 
   static Map<String, Object?> _requestToRow(ScoutRequest r) => {

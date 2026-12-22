@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
+import '../data/video/video_store.dart';
 import '../widgets/common.dart';
+import '../widgets/verify_widgets.dart' show clockText;
+import '../widgets/video_box.dart';
 
 /// رفع فيديو بمراجعة آمنة (Meta AI4) — 3 خطوات
 class VideoUploadScreen extends StatefulWidget {
@@ -15,21 +20,33 @@ class VideoUploadScreen extends StatefulWidget {
   State<VideoUploadScreen> createState() => _VideoUploadScreenState();
 }
 
-class _DemoFile {
-  const _DemoFile(this.name, this.seconds, this.mb);
-  final String name;
+/// المقطع الذي اختاره ولي الأمر مع مدته وحجمه الفعليين
+class _PickedVideo {
+  const _PickedVideo(this.file, this.seconds, this.bytes);
+  final XFile file;
   final int seconds;
-  final int mb;
+  final int bytes;
+
+  String get name => file.name;
+  double get mb => bytes / (1024 * 1024);
 
   bool get validDuration => seconds >= 60 && seconds <= 90;
   bool get validSize => mb <= 100;
-  bool get validFormat => name.toLowerCase().endsWith('.mp4');
+  bool get validFormat => name.toLowerCase().endsWith('.mp4') || file.mimeType == 'video/mp4';
   bool get valid => validDuration && validSize && validFormat;
+
+  List<String> get problems => [
+        if (!validFormat) 'vu_bad_format',
+        if (!validSize) 'vu_bad_size',
+        if (!validDuration) 'vu_bad_duration',
+      ];
 }
 
 class _VideoUploadScreenState extends State<VideoUploadScreen> {
   int _step = 0;
-  _DemoFile? _file;
+  _PickedVideo? _file;
+  bool _reading = false;
+  bool _sending = false;
   String _type = 'vt_skills';
   final _desc = TextEditingController();
 
@@ -62,9 +79,47 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
         _ => !_submitted,
       };
 
-  void _pickDemo() {
-    final name = context.app.playerById(widget.playerId)?.firstName.toLowerCase() ?? 'player';
-    setState(() => _file = _DemoFile('${name}_skills.mp4', 78, 42));
+  /// يختار فيديو من الجهاز ويقرأ مدته وحجمه
+  Future<void> _pick() async {
+    if (_reading) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.t('vu_read_failed');
+    VideoPlayerController? controller;
+    try {
+      final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
+      if (file == null || !mounted) return;
+      setState(() => _reading = true);
+      final bytes = await file.length();
+      controller = await openPicked(file);
+      await controller.initialize();
+      final seconds = (controller.value.duration.inMilliseconds / 1000).round();
+      if (mounted) setState(() => _file = _PickedVideo(file, seconds, bytes));
+    } catch (e, st) {
+      debugPrint('Pick video failed: $e\n$st');
+      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(failed)));
+    } finally {
+      await controller?.dispose();
+      if (mounted) setState(() => _reading = false);
+    }
+  }
+
+  /// يحفظ المقطع على الجهاز ثم يرسله لمراجعة الإدارة
+  Future<void> _submit(_PickedVideo f) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final app = context.app;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.t('vu_save_failed');
+    try {
+      final source = await saveVideo(f.file);
+      await app.addPendingVideo(widget.playerId, _type, clockText(f.seconds), description: _desc.text, source: source);
+      if (mounted) setState(() => _submitted = true);
+    } catch (e, st) {
+      debugPrint('Save video failed: $e\n$st');
+      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(failed)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -281,7 +336,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
           child: Column(
             children: [
               InkWell(
-                onTap: _pickDemo,
+                onTap: _pick,
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   width: 56,
@@ -294,9 +349,19 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
               Text(context.t('drop_here'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               Text(context.t('upload_rules'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 12),
-              if (f == null)
-                AppButton(label: context.t('pick_demo_file'), style: BtnStyle.outline, expand: false, height: 42, onPressed: _pickDemo)
-              else
+              if (_reading)
+                Column(
+                  children: [
+                    const CircularProgressIndicator(color: AppColors.success),
+                    const SizedBox(height: 8),
+                    Text(context.t('vu_reading'), style: const TextStyle(color: AppColors.muted)),
+                  ],
+                )
+              else if (f == null)
+                AppButton(label: context.t('pick_demo_file'), style: BtnStyle.outline, expand: false, height: 42, onPressed: _pick)
+              else ...[
+                VideoBox(key: ValueKey(f.file.path), open: () => openPicked(f.file)),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: AppColors.white, borderRadius: BorderRadius.circular(14)),
@@ -314,9 +379,11 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                           children: [
                             Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                             Text(
-                              '${f.seconds} ${context.t('seconds')} · ${f.mb} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
+                              '${f.seconds} ${context.t('seconds')} · ${f.mb.toStringAsFixed(1)} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
                               style: TextStyle(color: f.valid ? AppColors.success : AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
                             ),
+                            for (final k in f.problems)
+                              Text('• ${context.t(k)}', style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
                           ],
                         ),
                       ),
@@ -328,6 +395,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                     ],
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -479,15 +547,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
           _navButtons(
             nextLabel: context.t('submit_for_review'),
             nextIcon: Icons.send_rounded,
-            onNext: () {
-              context.app.addPendingVideo(
-                widget.playerId,
-                _type,
-                '01:${(f.seconds - 60).toString().padLeft(2, '0')}',
-                description: _desc.text,
-              );
-              setState(() => _submitted = true);
-            },
+            onNext: _sending ? null : () => _submit(f),
           ),
       ],
     );

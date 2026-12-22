@@ -198,8 +198,13 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
   Widget _success() {
     return SuccessPanel(
       title: context.t('preg_done_t'),
-      body: context.t('preg_done_b'),
+      body: context.t('gv_reg_done_b'),
       actions: [
+        AppButton(
+          label: context.t('gv_cta'),
+          icon: Icons.verified_user_outlined,
+          onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.verifyGuardian, arguments: _createdId),
+        ),
         AppButton(
           label: context.t('view_profile'),
           style: BtnStyle.outline,
@@ -208,6 +213,7 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
         ),
         AppButton(
           label: context.t('go_dashboard'),
+          style: BtnStyle.outline,
           icon: Icons.dashboard_outlined,
           onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.dashboard),
         ),

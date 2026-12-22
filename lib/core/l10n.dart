@@ -4,6 +4,7 @@ import '../data/models.dart';
 import 'app_state.dart';
 import 'strings.dart';
 import 'strings_extra.dart';
+import 'strings_verify.dart';
 
 /// ترجمة بسيطة: context.t('key') — تدعم العربية والإنجليزية والفرنسية
 extension L10nX on BuildContext {
@@ -11,7 +12,7 @@ extension L10nX on BuildContext {
 
   String t(String key, [Map<String, Object>? args]) {
     final lang = AppScope.of(this).lang;
-    final entry = kStrings[key] ?? kStringsExtra[key];
+    final entry = kStrings[key] ?? kStringsExtra[key] ?? kStringsVerify[key];
     var text = entry == null ? key : entry[lang == 'en' ? 1 : (lang == 'fr' ? 2 : 0)];
     if (args != null) {
       args.forEach((k, v) => text = text.replaceAll('{$k}', '$v'));

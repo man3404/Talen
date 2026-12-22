@@ -8,6 +8,7 @@ import '../data/db/app_database.dart';
 import '../data/json_codec.dart';
 import '../data/models.dart';
 import '../data/seed.dart';
+import '../data/video/video_store.dart';
 
 /// الحالة العامة للتطبيق.
 /// - الجوال وسطح المكتب: قاعدة SQLite (talent_scout.db)
@@ -104,6 +105,20 @@ class AppState extends ChangeNotifier {
           for (final e in (j['clubInterests'] as List<dynamic>? ?? const []))
             ClubInterest.fromJson(e as Map<String, dynamic>)
         ]);
+      // نسخة محفوظة قبل إضافة التحقق: نبدأ بالطلبات التجريبية
+      verifications
+        ..clear()
+        ..addAll(j['verifications'] == null
+            ? Seed.verifications()
+            : list('verifications').map(GuardianVerification.fromMap));
+      verifyAudits
+        ..clear()
+        ..addAll(j['verifyAudits'] == null
+            ? Seed.verifyAudits()
+            : list('verifyAudits').map(VerifyAudit.fromMap));
+      parentFullName = j['parentFullName'] as String?;
+      parentEmail = j['parentEmail'] as String?;
+      parentPhone = j['parentPhone'] as String?;
       _locale = Locale((j['lang'] as String?) ?? 'ar');
       parentName = j['parentName'] as String?;
       savedRegistrations = (j['savedRegistrations'] as num?)?.toInt() ?? 0;
@@ -133,6 +148,11 @@ class AppState extends ChangeNotifier {
         'saved': savedPlayers.toList(),
         'contacted': contactRequested.toList(),
         'clubInterests': [for (final c in clubInterests) c.toJson()],
+        'verifications': [for (final v in verifications) v.toMap()],
+        'verifyAudits': [for (final a in verifyAudits) a.toMap()],
+        'parentFullName': parentFullName,
+        'parentEmail': parentEmail,
+        'parentPhone': parentPhone,
       };
       await prefs.setString(_snapshotKey, jsonEncode(data));
     } catch (e, st) {
@@ -158,7 +178,16 @@ class AppState extends ChangeNotifier {
     savedPlayers.clear();
     contactRequested.clear();
     clubInterests.clear();
+    verifications
+      ..clear()
+      ..addAll(Seed.verifications());
+    verifyAudits
+      ..clear()
+      ..addAll(Seed.verifyAudits());
     parentName = null;
+    parentFullName = null;
+    parentEmail = null;
+    parentPhone = null;
     savedRegistrations = 0;
     notifyListeners();
   }
@@ -187,7 +216,16 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(_decodeClubInterests(d.settings['club_interests']));
     _locale = Locale(d.settings['lang'] ?? 'ar');
+    verifications
+      ..clear()
+      ..addAll(d.verifications);
+    verifyAudits
+      ..clear()
+      ..addAll(d.verifyAudits);
     parentName = d.settings['parent_name'];
+    parentFullName = d.settings['parent_full_name'];
+    parentEmail = d.settings['parent_email'];
+    parentPhone = d.settings['parent_phone'];
     savedRegistrations =
         int.tryParse(d.settings['saved_registrations'] ?? '') ?? 0;
     notifyListeners();
@@ -237,6 +275,15 @@ class AppState extends ChangeNotifier {
   int savedRegistrations = 0;
   String? parentName;
 
+  /// بيانات حساب ولي الأمر المسجّل (لتعبئة نموذج التحقق)
+  String? parentFullName;
+  String? parentEmail;
+  String? parentPhone;
+
+  /// طلبات تحقق أولياء الأمور وسجل التدقيق (الأحدث أولاً)
+  final List<GuardianVerification> verifications = [];
+  final List<VerifyAudit> verifyAudits = [];
+
   Player? playerById(String id) {
     for (final p in players) {
       if (p.id == id) return p;
@@ -248,7 +295,7 @@ class AppState extends ChangeNotifier {
 
   /// اللاعبون المميزون: المسجّلون حديثاً أولاً ثم البيانات التجريبية
   List<Player> get featured {
-    final list = players.where((p) => p.featured).toList();
+    final list = players.where((p) => p.featured && p.verified).toList();
     final fresh =
         list.where((p) => p.id.startsWith('child_')).toList().reversed;
     return [...fresh, ...list.where((p) => !p.id.startsWith('child_'))];
@@ -256,6 +303,8 @@ class AppState extends ChangeNotifier {
 
   List<Player> search({String? countryKey, int? age, String? positionKey}) {
     return players.where((p) {
+      // لا يظهر للكشافين ملف لم يُعتمد تحقق ولي أمره
+      if (!p.verified) return false;
       if (countryKey != null && p.countryKey != countryKey) return false;
       if (age != null && p.age != age) return false;
       if (positionKey != null && p.positionKey != positionKey) return false;
@@ -265,11 +314,14 @@ class AppState extends ChangeNotifier {
 
   List<Player> similarTo(Player player) {
     final list = players
-        .where((p) => p.id != player.id && p.countryKey == player.countryKey)
+        .where((p) =>
+            p.verified &&
+            p.id != player.id &&
+            p.countryKey == player.countryKey)
         .toList();
     if (list.length < 3) {
       final extra = players
-          .where((p) => p.id != player.id && !list.contains(p))
+          .where((p) => p.verified && p.id != player.id && !list.contains(p))
           .take(3 - list.length)
           .toList();
       list.addAll(extra);
@@ -316,6 +368,94 @@ class AppState extends ChangeNotifier {
       'contact_requests': contactRequested.length,
       'scout_applications': applications.length,
       'club_interests': clubInterests.length,
+      'verification_requests': verifications.length,
+      'verification_audit': verifyAudits.length,
+    });
+  }
+
+  // ---------------- تحقق ولي الأمر ----------------
+  List<GuardianVerification> get pendingVerifications =>
+      verifications.where((v) => v.status == AppStatus.pending).toList();
+
+  GuardianVerification? verificationById(String id) {
+    for (final v in verifications) {
+      if (v.id == id) return v;
+    }
+    return null;
+  }
+
+  /// آخر طلب تحقق أُرسل لهذا الطفل
+  GuardianVerification? verificationFor(String playerId) {
+    for (final v in verifications) {
+      if (v.playerId == playerId) return v;
+    }
+    return null;
+  }
+
+  /// الأطفال الذين يمكن إرسال طلب تحقق لهم الآن
+  List<Player> get childrenToVerify => children
+      .where((p) =>
+          !p.verified &&
+          verificationFor(p.id)?.status != AppStatus.pending)
+      .toList();
+
+  String nextVerificationId() {
+    var last = 1000;
+    for (final id in [
+      ...verifications.map((v) => v.id),
+      ...verifyAudits.map((a) => a.requestId)
+    ]) {
+      final n = int.tryParse(id.replaceFirst('VR-', '')) ?? 0;
+      if (n > last) last = n;
+    }
+    return 'VR-${last + 1}';
+  }
+
+  Future<void> submitVerification(GuardianVerification v) async {
+    verifications.insert(0, v);
+    notifyListeners();
+    await _write(() => _d.insertVerification(v));
+  }
+
+  /// قرار الإدارة: يحدّث الطلب وملف الطفل، ويضيف سطر تدقيق وتنبيهاً لولي الأمر
+  Future<void> reviewVerification(GuardianVerification v,
+      {required bool approve,
+      String reasonKey = '',
+      String note = '',
+      int seconds = 0}) async {
+    if (v.status != AppStatus.pending) return;
+    final now = DateTime.now();
+    v
+      ..status = approve ? AppStatus.approved : AppStatus.rejected
+      ..reasonKey = approve ? '' : reasonKey
+      ..note = note.trim()
+      ..reviewedAt = now.toIso8601String()
+      ..reviewSeconds = seconds;
+    final audit = VerifyAudit(
+      id: 'au_${now.microsecondsSinceEpoch}',
+      requestId: v.id,
+      approved: approve,
+      reasonKey: v.reasonKey,
+      at: v.reviewedAt,
+    );
+    verifyAudits.insert(0, audit);
+
+    final player = v.playerId == null ? null : playerById(v.playerId!);
+    if (player != null && approve) player.verified = true;
+    final notice = player != null && player.isChild
+        ? AppNotice(
+            type:
+                approve ? NoticeType.verifyApproved : NoticeType.verifyRejected,
+            titleKey: approve ? 'n_verify_ok_t' : 'n_verify_bad_t',
+            bodyKey: approve ? 'n_verify_ok_b' : 'n_verify_bad_b',
+            args: {'name': player.firstName},
+          )
+        : null;
+    if (notice != null) notices.insert(0, notice);
+    notifyListeners();
+    await _write(() async {
+      await _d.saveVerificationReview(v, audit);
+      if (notice != null) notice.id = await _d.insertNotice(notice);
     });
   }
 
@@ -431,9 +571,13 @@ class AppState extends ChangeNotifier {
       isChild: true,
       featured: true,
       relationKey: relation,
+      verified: false,
     );
     players.add(player);
     parentName = parent.trim().split(' ').first;
+    parentFullName = parent.trim();
+    parentEmail = email;
+    parentPhone = phone;
     savedRegistrations++;
     notifyListeners();
     await _write(() async {
@@ -448,6 +592,9 @@ class AppState extends ChangeNotifier {
         childId: id,
       );
       await _d.setSetting('parent_name', parentName!);
+      await _d.setSetting('parent_full_name', parentFullName!);
+      await _d.setSetting('parent_email', email);
+      await _d.setSetting('parent_phone', phone);
       await _d.setSetting('saved_registrations', '$savedRegistrations');
     });
     return id;
@@ -479,6 +626,7 @@ class AppState extends ChangeNotifier {
       isChild: true,
       featured: true,
       relationKey: relationKey,
+      verified: false,
     );
     players.add(player);
     notifyListeners();
@@ -490,7 +638,14 @@ class AppState extends ChangeNotifier {
       {String? firstName, int? age, String? positionKey, String? relationKey}) {
     final p = playerById(id);
     if (p == null) return;
-    if (relationKey != null) p.relationKey = relationKey;
+    if (relationKey != null && relationKey != p.relationKey) {
+      // تغيّرت صلة القرابة: التحقق السابق لم يعد يثبتها
+      p.relationKey = relationKey;
+      p.verified = false;
+      verifications.removeWhere(
+          (v) => v.playerId == id && v.status == AppStatus.pending);
+      _write(() => _d.deletePendingVerification(id));
+    }
     if (firstName != null && firstName.trim().isNotEmpty)
       p.firstName = firstName.trim();
     if (age != null) p.age = age;
@@ -499,17 +654,31 @@ class AppState extends ChangeNotifier {
     _write(() => _d.updatePlayer(p));
   }
 
+  /// حذف ملفات الفيديو من الجهاز. الفشل لا يوقف العملية الأساسية
+  Future<void> _deleteFiles(Future<void> Function() op) async {
+    try {
+      await op();
+    } catch (e) {
+      debugPrint('Video cleanup failed: $e');
+    }
+  }
+
   void deleteChild(String id) {
+    for (final v in playerById(id)?.videos ?? const <PlayerVideo>[]) {
+      final source = v.source;
+      if (source != null) _deleteFiles(() => deleteVideo(source));
+    }
     players.removeWhere((p) => p.id == id);
     savedPlayers.remove(id);
     contactRequested.remove(id);
     scoutRequests.removeWhere((r) => r.playerId == id);
+    verifications.removeWhere((v) => v.playerId == id);
     notifyListeners();
     _write(() => _d.deletePlayer(id));
   }
 
   Future<void> addPendingVideo(String playerId, String typeKey, String duration,
-      {String? description}) async {
+      {String? description, String? source}) async {
     final p = playerById(playerId);
     if (p == null) return;
     final video = PlayerVideo(
@@ -520,6 +689,7 @@ class AppState extends ChangeNotifier {
       description: (description == null || description.trim().isEmpty)
           ? null
           : description.trim(),
+      source: source,
     );
     p.videos.add(video);
     notifyListeners();
@@ -563,6 +733,7 @@ class AppState extends ChangeNotifier {
 
   /// يمسح كل البيانات ويعيد البيانات التجريبية (مفيد قبل كل عرض)
   Future<void> resetDemo() async {
+    await _deleteFiles(clearVideos);
     if (_db == null) {
       final keepLang = lang;
       _loadSeedInMemory();
