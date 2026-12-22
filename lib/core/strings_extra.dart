@@ -382,11 +382,13 @@ const Map<String, List<String>> kStringsExtra = {
   'at_proof_pending': ["بانتظار إثبات الوصاية", "Guardianship proof pending", "Preuve de tutelle en attente"],
 
   // ---------- رفع فيديو حقيقي ----------
+  'vu_minutes': ["2–3 دقائق", "2–3 minutes", "2–3 minutes"],
+  'vu_all_formats': ["كل الصيغ", "All formats", "Tous formats"],
   'vu_reading': ["جارٍ قراءة الفيديو…", "Reading the video…", "Lecture de la vidéo…"],
   'vu_read_failed': [
-    "تعذّرت قراءة هذا الفيديو. جرّب ملف MP4 آخر، أو استخدم نسخة الويب أو الجوال.",
-    "This video could not be read. Try another MP4 file, or use the web or mobile version.",
-    "Impossible de lire cette vidéo. Essayez un autre MP4, ou la version web ou mobile."
+    "هذا الجهاز أو المتصفح لا يستطيع تشغيل صيغة هذا الفيديو. حوّله إلى MP4 أو اختر مقطعاً آخر.",
+    "This device or browser cannot play this video's format. Convert it to MP4 or choose another clip.",
+    "Cet appareil ou navigateur ne peut pas lire ce format. Convertissez la vidéo en MP4 ou choisissez-en une autre."
   ],
   'vu_save_failed': [
     "تعذّر حفظ الفيديو على هذا الجهاز. تأكد من وجود مساحة كافية ثم أعد المحاولة.",
@@ -398,7 +400,6 @@ const Map<String, List<String>> kStringsExtra = {
     "The video could not be played. The file may have been removed from this device.",
     "Lecture impossible. Le fichier a peut-être été supprimé de cet appareil."
   ],
-  'vu_bad_format': ["الملف ليس MP4", "The file is not MP4", "Le fichier n'est pas un MP4"],
   'vu_bad_size': ["الحجم أكبر من 100 ميجابايت", "The file is larger than 100 MB", "Le fichier dépasse 100 Mo"],
-  'vu_bad_duration': ["المدة ليست بين 60 و90 ثانية", "Length is not between 60 and 90 seconds", "La durée n'est pas entre 60 et 90 secondes"],
+  'vu_bad_duration': ["المدة ليست بين دقيقتين و3 دقائق", "Length is not between 2 and 3 minutes", "La durée n'est pas entre 2 et 3 minutes"],
 };

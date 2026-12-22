@@ -37,7 +37,7 @@ Future<_Cache> _open() => _caches.open(_cacheName.toJS).toDart;
 
 /// يحفظ المقطع في تخزين المتصفح ويعيد مفتاحه
 Future<String> saveVideo(XFile file) async {
-  final key = 'talent-video-${DateTime.now().microsecondsSinceEpoch}.mp4';
+  final key = 'talent-video-${DateTime.now().microsecondsSinceEpoch}';
   final response = await _fetch(file.path.toJS).toDart;
   final cache = await _open();
   await cache.put(key.toJS, response).toDart;

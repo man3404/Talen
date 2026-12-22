@@ -30,13 +30,16 @@ class _PickedVideo {
   String get name => file.name;
   double get mb => bytes / (1024 * 1024);
 
-  bool get validDuration => seconds >= 60 && seconds <= 90;
-  bool get validSize => mb <= 100;
-  bool get validFormat => name.toLowerCase().endsWith('.mp4') || file.mimeType == 'video/mp4';
-  bool get valid => validDuration && validSize && validFormat;
+  /// شروط المقطع. عند تغييرها عدّل أيضاً upload_rules وchk_* وvu_* في ملفات النصوص
+  static const minSeconds = 120;
+  static const maxSeconds = 180;
+  static const maxMb = 100;
+
+  bool get validDuration => seconds >= minSeconds && seconds <= maxSeconds;
+  bool get validSize => mb <= maxMb;
+  bool get valid => validDuration && validSize;
 
   List<String> get problems => [
-        if (!validFormat) 'vu_bad_format',
         if (!validSize) 'vu_bad_size',
         if (!validDuration) 'vu_bad_duration',
       ];
@@ -92,6 +95,8 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
       final bytes = await file.length();
       controller = await openPicked(file);
       await controller.initialize();
+      // صوت بلا صورة: المتصفح لا يدعم ترميز الفيديو (مثل HEVC)
+      if (controller.value.size.isEmpty) throw StateError('Unsupported video codec');
       final seconds = (controller.value.duration.inMilliseconds / 1000).round();
       if (mounted) setState(() => _file = _PickedVideo(file, seconds, bytes));
     } catch (e, st) {
@@ -157,8 +162,8 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                 runSpacing: 8,
                 children: [
                   Pill('${p.age} • ${context.t(p.positionKey)}', bg: AppColors.white, fg: AppColors.text),
-                  Pill('60–90 ${context.t('seconds')}', bg: AppColors.white10, fg: AppColors.white),
-                  const Pill('MP4', bg: AppColors.white10, fg: AppColors.white),
+                  Pill(context.t('vu_minutes'), bg: AppColors.white10, fg: AppColors.white),
+                  Pill(context.t('vu_all_formats'), bg: AppColors.white10, fg: AppColors.white),
                   Pill(context.t('upload_demo'), bg: AppColors.gold, fg: AppColors.green),
                 ],
               ),
@@ -234,7 +239,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('60–90', style: AppTheme.numbers(30, color: AppColors.green)),
+              Text('2–3', style: AppTheme.numbers(30, color: AppColors.green)),
               Text(context.t('upload_rules'), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
             ],
           ),
@@ -379,7 +384,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                           children: [
                             Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                             Text(
-                              '${f.seconds} ${context.t('seconds')} · ${f.mb.toStringAsFixed(1)} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
+                              '${clockText(f.seconds)} · ${f.mb.toStringAsFixed(1)} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
                               style: TextStyle(color: f.valid ? AppColors.success : AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
                             ),
                             for (final k in f.problems)
@@ -449,7 +454,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             children: [
               Text(context.t('auto_checks'), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.muted)),
               const SizedBox(height: 10),
-              auto('chk_format', f.validFormat),
+              auto('chk_format', true),
               auto('chk_size', f.validSize),
               auto('chk_duration', f.validDuration),
             ],
@@ -487,7 +492,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             children: [
               _kv(context.t('file'), f.name),
               _kv(context.t('video_type'), context.t(_type)),
-              _kv(context.t('duration'), '${f.seconds} ${context.t('seconds')}'),
+              _kv(context.t('duration'), clockText(f.seconds)),
               if (_desc.text.trim().isNotEmpty) _kv(context.t('optional_desc'), _desc.text.trim()),
             ],
           ),

@@ -24,7 +24,9 @@ class _ClubsScreenState extends State<ClubsScreen> {
   void _scrollTo(GlobalKey key) {
     final ctx = key.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic);
     }
   }
 
@@ -78,8 +80,18 @@ class _ClubsScreenState extends State<ClubsScreen> {
                 spacing: 28,
                 runSpacing: 4,
                 children: [
-                  Text(context.t('cl_band_1'), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w900, fontSize: 12.5, letterSpacing: .5)),
-                  Text(context.t('cl_band_2'), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w900, fontSize: 12.5, letterSpacing: .5)),
+                  Text(context.t('cl_band_1'),
+                      style: const TextStyle(
+                          color: AppColors.green,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                          letterSpacing: .5)),
+                  Text(context.t('cl_band_2'),
+                      style: const TextStyle(
+                          color: AppColors.green,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                          letterSpacing: .5)),
                 ],
               ),
             ),
@@ -112,7 +124,9 @@ class _ClubsScreenState extends State<ClubsScreen> {
 
             // ---------- نموذج الاهتمام ----------
             const SizedBox(height: 40),
-            ResponsiveCenter(maxWidth: maxW, child: _InterestSection(key: _formKey, wide: wide)),
+            ResponsiveCenter(
+                maxWidth: maxW,
+                child: _InterestSection(key: _formKey, wide: wide)),
 
             // ---------- التذييل ----------
             const SizedBox(height: 40),
@@ -130,7 +144,11 @@ class _ClubsScreenState extends State<ClubsScreen> {
 
 // =====================================================================
 class _TopNav extends StatelessWidget {
-  const _TopNav({required this.wide, required this.onParents, required this.onClubs, required this.onContact});
+  const _TopNav(
+      {required this.wide,
+      required this.onParents,
+      required this.onClubs,
+      required this.onContact});
 
   final bool wide;
   final VoidCallback onParents;
@@ -146,17 +164,28 @@ class _TopNav extends StatelessWidget {
         if (canPop)
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(context.isRtl ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded, color: AppColors.white),
+            icon: Icon(
+                context.isRtl
+                    ? Icons.arrow_forward_rounded
+                    : Icons.arrow_back_rounded,
+                color: AppColors.white),
             tooltip: context.t('back'),
           ),
-        const LogoBox(size: 40, child: Icon(Icons.sports_soccer_rounded, color: AppColors.green)),
+        const LogoBox(
+            size: 40,
+            child: Icon(Icons.sports_soccer_rounded, color: AppColors.green)),
         const SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(context.t('cl_brand'), style: AppTheme.display(16, color: AppColors.white)),
-            Text(context.t('cl_coming_soon'), style: const TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w800)),
+            Text(context.t('cl_brand'),
+                style: AppTheme.display(16, color: AppColors.white)),
+            Text(context.t('cl_coming_soon'),
+                style: const TextStyle(
+                    color: AppColors.gold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800)),
           ],
         ),
       ],
@@ -164,13 +193,19 @@ class _TopNav extends StatelessWidget {
 
     Widget link(String k, VoidCallback onTap) => TextButton(
           onPressed: onTap,
-          child: Text(context.t(k), style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w700)),
+          child: Text(context.t(k),
+              style: const TextStyle(
+                  color: AppColors.white, fontWeight: FontWeight.w700)),
         );
 
     final links = [
-      link('cl_nav_home', () => Navigator.of(context).pushNamedAndRemoveUntil(Routes.home, (_) => false)),
+      link(
+          'cl_nav_home',
+          () => Navigator.of(context)
+              .pushNamedAndRemoveUntil(Routes.home, (_) => false)),
       link('cl_for_parents', onParents),
-      link('cl_for_scouts', () => Navigator.of(context).pushNamed(Routes.scoutDashboard)),
+      link('cl_for_scouts',
+          () => Navigator.of(context).pushNamed(Routes.scoutDashboard)),
       link('cl_for_clubs', onClubs),
       link('contact', onContact),
     ];
@@ -181,9 +216,12 @@ class _TopNav extends StatelessWidget {
         children: [
           brand,
           const SizedBox(height: 8),
-          SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: links)),
+          SingleChildScrollView(
+              scrollDirection: Axis.horizontal, child: Row(children: links)),
           const SizedBox(height: 6),
-          const Align(alignment: AlignmentDirectional.centerStart, child: LangSwitcher(showIcon: false)),
+          const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: LangSwitcher(showIcon: false)),
         ],
       );
     }
@@ -192,7 +230,8 @@ class _TopNav extends StatelessWidget {
         brand,
         const SizedBox(width: 18),
         Expanded(
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: links)),
+          child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal, child: Row(children: links)),
         ),
         const SizedBox(width: 8),
         const LangSwitcher(showIcon: false),
@@ -215,24 +254,43 @@ class _Hero extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            Pill(context.t('cl_coming_soon'), icon: Icons.schedule_rounded, bg: AppColors.gold, fg: AppColors.green),
-            Pill(context.t('cl_not_account'), icon: Icons.no_accounts_outlined, bg: AppColors.white10, fg: AppColors.white, border: AppColors.white20),
+            Pill(context.t('cl_coming_soon'),
+                icon: Icons.schedule_rounded,
+                bg: AppColors.gold,
+                fg: AppColors.green),
+            Pill(context.t('cl_not_account'),
+                icon: Icons.no_accounts_outlined,
+                bg: AppColors.white10,
+                fg: AppColors.white,
+                border: AppColors.white20),
           ],
         ),
         const SizedBox(height: 16),
-        Text(context.t('cl_hero_title'), style: AppTheme.display(34, color: AppColors.white, weight: FontWeight.w900)),
+        Text(context.t('cl_hero_title'),
+            style: AppTheme.display(34,
+                color: AppColors.white, weight: FontWeight.w900)),
         const SizedBox(height: 12),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
-          child: Text(context.t('cl_hero_body'), style: const TextStyle(color: AppColors.white70, fontSize: 15.5, height: 1.7)),
+          child: Text(context.t('cl_hero_body'),
+              style: const TextStyle(
+                  color: AppColors.white70, fontSize: 15.5, height: 1.7)),
         ),
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final k in ['cl_chip_verified', 'cl_chip_ages', 'cl_chip_parent'])
-              Pill(context.t(k), icon: Icons.check_circle_outline_rounded, bg: AppColors.white10, fg: AppColors.white, border: AppColors.white20),
+            for (final k in [
+              'cl_chip_verified',
+              'cl_chip_ages',
+              'cl_chip_parent'
+            ])
+              Pill(context.t(k),
+                  icon: Icons.check_circle_outline_rounded,
+                  bg: AppColors.white10,
+                  fg: AppColors.white,
+                  border: AppColors.white20),
           ],
         ),
         const SizedBox(height: 22),
@@ -251,6 +309,7 @@ class _Hero extends StatelessWidget {
 
 class _MessageBlock extends StatelessWidget {
   const _MessageBlock({
+    // ignore: unused_element_parameter
     super.key,
     required this.kicker,
     required this.title,
@@ -299,16 +358,24 @@ class _MessageBlock extends StatelessWidget {
                       color: dark ? AppColors.white10 : AppColors.greenSoft,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Icon(it.$1, color: dark ? AppColors.gold : AppColors.green, size: 21),
+                    child: Icon(it.$1,
+                        color: dark ? AppColors.gold : AppColors.green,
+                        size: 21),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(context.t(it.$2), style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 15.5)),
+                        Text(context.t(it.$2),
+                            style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5)),
                         const SizedBox(height: 3),
-                        Text(context.t(it.$3), style: TextStyle(color: sub, height: 1.6, fontSize: 13.5)),
+                        Text(context.t(it.$3),
+                            style: TextStyle(
+                                color: sub, height: 1.6, fontSize: 13.5)),
                       ],
                     ),
                   ),
@@ -337,14 +404,19 @@ class _ParentsMessage extends StatelessWidget {
       ],
       footer: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: AppColors.successSoft, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+            color: AppColors.successSoft,
+            borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
             const Icon(Icons.shield_outlined, color: AppColors.success),
             const SizedBox(width: 10),
             Expanded(
               child: Text(context.t('cl_parents_note'),
-                  style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.w800, height: 1.5)),
+                  style: const TextStyle(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w800,
+                      height: 1.5)),
             ),
           ],
         ),
@@ -376,7 +448,9 @@ class _ClubsMessage extends StatelessWidget {
           border: Border.all(color: AppColors.white20),
         ),
         child: Text(context.t('cl_interest_only'),
-            textAlign: TextAlign.center, style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: AppColors.goldLight, fontWeight: FontWeight.w800)),
       ),
     );
   }
@@ -402,28 +476,43 @@ class _HowLater extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(steps[i].$1, style: AppTheme.numbers(40, color: AppColors.gold)),
+                  Text(steps[i].$1,
+                      style: AppTheme.numbers(40, color: AppColors.gold)),
                   const Spacer(),
                   Container(
                     width: 44,
                     height: 44,
-                    decoration: BoxDecoration(color: AppColors.greenSoft, borderRadius: BorderRadius.circular(14)),
+                    decoration: BoxDecoration(
+                        color: AppColors.greenSoft,
+                        borderRadius: BorderRadius.circular(14)),
                     child: Icon(steps[i].$2, color: AppColors.green),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              Text(context.t(steps[i].$3), style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+              Text(context.t(steps[i].$3),
+                  style: const TextStyle(
+                      fontSize: 16.5, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text(context.t(steps[i].$4), style: const TextStyle(color: AppColors.muted, height: 1.6)),
+              Text(context.t(steps[i].$4),
+                  style: const TextStyle(color: AppColors.muted, height: 1.6)),
               if (i != steps.length - 1) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Text(context.t('cl_next'),
-                        style: const TextStyle(color: AppColors.goldText, fontWeight: FontWeight.w900, fontSize: 12, letterSpacing: .8)),
+                        style: const TextStyle(
+                            color: AppColors.goldText,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            letterSpacing: .8)),
                     const SizedBox(width: 4),
-                    Icon(context.isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded, size: 16, color: AppColors.goldText),
+                    Icon(
+                        context.isRtl
+                            ? Icons.arrow_back_rounded
+                            : Icons.arrow_forward_rounded,
+                        size: 16,
+                        color: AppColors.goldText),
                   ],
                 ),
               ],
@@ -435,7 +524,8 @@ class _HowLater extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionTitle(context.t('cl_how_title'), kicker: context.t('cl_how_kicker')),
+        SectionTitle(context.t('cl_how_title'),
+            kicker: context.t('cl_how_kicker')),
         const SizedBox(height: 18),
         if (wide)
           Row(
@@ -448,7 +538,8 @@ class _HowLater extends StatelessWidget {
             ],
           )
         else
-          for (final c in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
+          for (final c in cards)
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: c),
       ],
     );
   }
@@ -531,20 +622,30 @@ class _InterestSectionState extends State<_InterestSection> {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Pill(context.t('cl_form_kicker'), icon: Icons.edit_note_rounded, bg: AppColors.white10, fg: AppColors.goldLight),
+        Pill(context.t('cl_form_kicker'),
+            icon: Icons.edit_note_rounded,
+            bg: AppColors.white10,
+            fg: AppColors.goldLight),
         const SizedBox(height: 14),
-        Text(context.t('cl_form_title'), style: AppTheme.display(24, color: AppColors.white)),
+        Text(context.t('cl_form_title'),
+            style: AppTheme.display(24, color: AppColors.white)),
         const SizedBox(height: 10),
-        Text(context.t('cl_form_body'), style: const TextStyle(color: AppColors.white70, height: 1.7)),
+        Text(context.t('cl_form_body'),
+            style: const TextStyle(color: AppColors.white70, height: 1.7)),
         const SizedBox(height: 14),
         for (final k in ['cl_chip_verified', 'cl_c4_t', 'cl_interest_only'])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.gold, size: 19),
+                const Icon(Icons.check_circle_rounded,
+                    color: AppColors.gold, size: 19),
                 const SizedBox(width: 8),
-                Expanded(child: Text(context.t(k), style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w700))),
+                Expanded(
+                    child: Text(context.t(k),
+                        style: const TextStyle(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w700))),
               ],
             ),
           ),
@@ -556,10 +657,14 @@ class _InterestSectionState extends State<_InterestSection> {
             title: context.t('cl_done_t'),
             body: context.t('cl_done_b'),
             actions: [
-              AppButton(label: context.t('cl_send_another'), style: BtnStyle.outline, onPressed: _reset),
+              AppButton(
+                  label: context.t('cl_send_another'),
+                  style: BtnStyle.outline,
+                  onPressed: _reset),
               AppButton(
                 label: context.t('back_home'),
-                onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil(Routes.home, (_) => false),
+                onPressed: () => Navigator.of(context)
+                    .pushNamedAndRemoveUntil(Routes.home, (_) => false),
               ),
             ],
           )
@@ -601,19 +706,23 @@ class _InterestSectionState extends State<_InterestSection> {
                   keyboardType: TextInputType.emailAddress,
                   textDirection: TextDirection.ltr,
                   autofillHints: const [AutofillHints.email],
-                  decoration: InputDecoration(errorText: _err(_email, email: true)),
+                  decoration:
+                      InputDecoration(errorText: _err(_email, email: true)),
                   onChanged: (_) {
                     if (_tried) setState(() {});
                   },
                 ),
                 FieldLabel(
                   context.t('cl_f_message'),
-                  trailing: Text(context.t('cl_optional'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  trailing: Text(context.t('cl_optional'),
+                      style: const TextStyle(
+                          color: AppColors.muted, fontSize: 12)),
                 ),
                 TextField(
                   controller: _message,
                   maxLines: 4,
-                  decoration: InputDecoration(hintText: context.t('cl_f_message_hint')),
+                  decoration:
+                      InputDecoration(hintText: context.t('cl_f_message_hint')),
                 ),
                 const SizedBox(height: 18),
                 AppButton(
@@ -625,7 +734,9 @@ class _InterestSectionState extends State<_InterestSection> {
                 ),
                 const SizedBox(height: 10),
                 Text(context.t('cl_interest_only'),
-                    textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: AppColors.muted, fontSize: 12.5)),
               ],
             ),
           );
@@ -634,13 +745,16 @@ class _InterestSectionState extends State<_InterestSection> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(colors: [AppColors.greenMid, AppColors.greenDark]),
+        gradient: const LinearGradient(
+            colors: [AppColors.greenMid, AppColors.greenDark]),
       ),
       child: widget.wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Padding(padding: const EdgeInsets.all(8), child: info)),
+                Expanded(
+                    child:
+                        Padding(padding: const EdgeInsets.all(8), child: info)),
                 const SizedBox(width: 22),
                 Expanded(child: form),
               ],
@@ -666,7 +780,9 @@ class _Footer extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-            child: Text(context.t(k), style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
+            child: Text(context.t(k),
+                style: const TextStyle(
+                    color: AppColors.muted, fontWeight: FontWeight.w600)),
           ),
         );
     return Container(
@@ -679,29 +795,39 @@ class _Footer extends StatelessWidget {
           children: [
             Row(
               children: [
-                const LogoBox(size: 34, child: Icon(Icons.sports_soccer_rounded, color: AppColors.green, size: 20)),
+                const LogoBox(
+                    size: 34,
+                    child: Icon(Icons.sports_soccer_rounded,
+                        color: AppColors.green, size: 20)),
                 const SizedBox(width: 10),
                 Text(context.t('cl_brand'), style: AppTheme.display(17)),
               ],
             ),
             const SizedBox(height: 8),
-            Text(context.t('cl_footer_about'), style: const TextStyle(color: AppColors.muted)),
+            Text(context.t('cl_footer_about'),
+                style: const TextStyle(color: AppColors.muted)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 20,
               runSpacing: 4,
               children: [
                 link('cl_for_parents', onParents),
-                link('cl_for_scouts', () => Navigator.of(context).pushNamed(Routes.scoutDashboard)),
+                link(
+                    'cl_for_scouts',
+                    () =>
+                        Navigator.of(context).pushNamed(Routes.scoutDashboard)),
                 link('cl_for_clubs_soon', onClubs),
-                link('nav_legal', () => Navigator.of(context).pushNamed(Routes.legal)),
-                link('nav_user_policies', () => Navigator.of(context).pushNamed(Routes.userPolicies)),
+                link('nav_legal',
+                    () => Navigator.of(context).pushNamed(Routes.legal)),
+                link('nav_user_policies',
+                    () => Navigator.of(context).pushNamed(Routes.userPolicies)),
               ],
             ),
             const SizedBox(height: 14),
             const Divider(),
             const SizedBox(height: 6),
-            Text(context.t('cl_interest_only'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text(context.t('cl_interest_only'),
+                style: const TextStyle(color: AppColors.muted, fontSize: 12)),
           ],
         ),
       ),

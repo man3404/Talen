@@ -26,10 +26,10 @@ class Seed {
           isChild: true,
           featured: true,
           videos: [
-            PlayerVideo(titleKey: 'vid_highlights', duration: '01:24', highlight: true),
-            PlayerVideo(titleKey: 'vid_dribbling', duration: '00:47'),
-            PlayerVideo(titleKey: 'vid_passing', duration: '01:12'),
-            PlayerVideo(titleKey: 'vid_third', duration: '01:05', status: VideoStatus.rejected),
+            PlayerVideo(titleKey: 'vid_highlights', duration: '02:24', highlight: true),
+            PlayerVideo(titleKey: 'vid_dribbling', duration: '02:07'),
+            PlayerVideo(titleKey: 'vid_passing', duration: '02:12'),
+            PlayerVideo(titleKey: 'vid_third', duration: '02:05', status: VideoStatus.rejected),
           ],
         ),
         Player(
@@ -44,7 +44,7 @@ class Seed {
           weightKg: 45,
           colorValue: 0xFFB8901E,
           featured: true,
-          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '01:10', highlight: true)],
+          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '02:10', highlight: true)],
         ),
         Player(
           id: 'ibrahim',
@@ -59,7 +59,7 @@ class Seed {
           footKey: 'foot_left',
           colorValue: 0xFF0E4430,
           featured: true,
-          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '01:18', highlight: true)],
+          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '02:18', highlight: true)],
         ),
         Player(
           id: 'omar',
@@ -73,7 +73,7 @@ class Seed {
           weightKg: 40,
           colorValue: 0xFF7A5A12,
           featured: true,
-          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '00:58', highlight: true)],
+          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '02:38', highlight: true)],
         ),
         Player(id: 'mehdi', firstName: 'Mehdi', age: 13, positionKey: 'pos_rw', cityKey: 'city_rabat', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
         Player(id: 'adam', firstName: 'Adam', age: 15, positionKey: 'pos_def', cityKey: 'city_marrakech', countryKey: 'c_ma', colorValue: 0xFF0A2E22),
@@ -88,7 +88,7 @@ class Seed {
           jersey: 10,
           colorValue: 0xFF0A2E22,
           isChild: true,
-          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '01:02', highlight: true)],
+          videos: [PlayerVideo(titleKey: 'vid_highlights', duration: '02:02', highlight: true)],
         ),
       ];
 

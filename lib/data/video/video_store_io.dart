@@ -14,7 +14,11 @@ Future<Directory> _folder() async {
 /// ينسخ المقطع إلى مجلد التطبيق ويعيد اسمه المحفوظ.
 /// نحفظ الاسم فقط لأن مسار التطبيق قد يتغير بعد التحديث (iOS).
 Future<String> saveVideo(XFile file) async {
-  final name = 'video_${DateTime.now().microsecondsSinceEpoch}.mp4';
+  // نحتفظ بالامتداد الأصلي لأن بعض المشغّلات تعتمد عليه لمعرفة الصيغة
+  var ext = p.extension(file.name);
+  if (ext.isEmpty) ext = p.extension(file.path);
+  if (ext.isEmpty) ext = '.mp4';
+  final name = 'video_${DateTime.now().microsecondsSinceEpoch}$ext';
   await File(file.path).copy(p.join((await _folder()).path, name));
   return name;
 }

@@ -349,7 +349,7 @@ class _Videos extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(context.videoTitle(highlight), style: AppTheme.display(21, color: AppColors.white)),
-                          Text('60 – 90 ${context.t('seconds')} • ${context.t('approved')}',
+                          Text('${highlight.duration} • ${context.t('approved')}',
                               style: const TextStyle(color: AppColors.white70, fontSize: 12.5)),
                         ],
                       ),
