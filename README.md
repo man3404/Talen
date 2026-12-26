@@ -44,6 +44,8 @@ flutter build apk -t lib/main_admin.dart
 flutter build web -t lib/main_admin.dart -o build/web_admin
 ```
 
+عند النشر على GitHub Pages يُبنى تلقائياً على `https://USERNAME.github.io/REPO/admin/`.
+
 على أندرويد له معرّف مستقل (`.admin`) فيُثبَّت بجانب التطبيق الأساسي. ملف الـ APK يُكتب في المكان نفسه لكلا التطبيقين، فانسخه قبل بناء الآخر.
 
 ## التخزين المحلي (SQLite)

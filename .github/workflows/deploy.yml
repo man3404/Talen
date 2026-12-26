@@ -34,6 +34,10 @@ jobs:
       # اسم المستودع يصبح مسار الموقع: https://USERNAME.github.io/REPO/
       - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
 
+      # تطبيق الإدارة على رابط مستقل: https://USERNAME.github.io/REPO/admin/
+      - run: flutter build web --release -t lib/main_admin.dart -o build/web_admin --base-href "/${{ github.event.repository.name }}/admin/"
+      - run: cp -r build/web_admin build/web/admin
+
       # يجعل الروابط الداخلية تعمل عند تحديث الصفحة
       - run: cp build/web/index.html build/web/404.html
 
