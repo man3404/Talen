@@ -241,8 +241,8 @@ const Map<String, List<String>> kStrings = {
   'account_lang': ["لغة الحساب", "Account language", "Langue du compte"],
   'agree_terms': ["أوافق على الشروط وسياسة حماية الطفل", "I agree to the terms and child protection policy", "J'accepte les conditions et la politique de protection de l'enfant"],
   'first_name_only_note': [
-    "يُعرض الاسم الأول فقط للكشافين. لا تضف اسم العائلة أو المدرسة أو أي وسيلة تواصل.",
-    "Only the first name is shown to scouts. Do not add a surname, school or any contact details.",
+    "يُعرض الاسم الأول فقط للآخرين. لا تضف اسم العائلة أو المدرسة أو أي وسيلة تواصل.",
+    "Only the first name is shown to others. Do not add a surname, school or any contact details.",
     "Seul le prénom est visible. N'ajoutez ni nom de famille, ni école, ni coordonnées."
   ],
   'player_first_name': ["الاسم الأول للاعب", "Player's first name", "Prénom du joueur"],

@@ -254,6 +254,22 @@ class AppState extends ChangeNotifier {
     savedRegistrations =
         int.tryParse(d.settings['saved_registrations'] ?? '') ?? 0;
     notifyListeners();
+    _loadPublicPlayers();
+  }
+
+  /// بطاقات العامة للصفحة الرئيسية. فشلها لا يمنع فتح التطبيق
+  Future<void> _loadPublicPlayers() async {
+    final db = cloud;
+    if (db == null) return;
+    try {
+      final list = await db.publicPlayers();
+      publicPlayers
+        ..clear()
+        ..addAll(list);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Public players failed: $e');
+    }
   }
 
   /// يُستدعى عند فشل الكتابة في قاعدة البيانات (يعرض رسالة على الشاشة)
@@ -337,6 +353,9 @@ class AppState extends ChangeNotifier {
 
   // ---------------- البيانات ----------------
   final List<Player> players = [];
+
+  /// بطاقات مختصرة يراها الزائر (بعد موافقة ولي الأمر)
+  final List<Player> publicPlayers = [];
   final List<ScoutRequest> scoutRequests = [];
   final List<AppNotice> notices = [];
   final List<ScoutApplication> applications = [];
@@ -627,6 +646,15 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------------- إجراءات ولي الأمر ----------------
+  /// إظهار بطاقة الطفل المختصرة للعامة أو إخفاؤها
+  void setPublicListed(Player p, bool listed) {
+    final db = cloud;
+    if (db == null) return;
+    p.publicListed = listed;
+    notifyListeners();
+    _write(() => db.setPublicListed(p.id, listed));
+  }
+
   void setRequestStatus(String id, RequestStatus status) {
     for (final r in scoutRequests) {
       if (r.id == id) r.status = status;

@@ -72,7 +72,9 @@ const Map<String, List<PolicyDoc>> _legal = {
           "سحب الموافقة يؤدي إلى إيقاف عرض الملف.",
         ]),
         _S("6. من يرى البيانات", "الظهور العام محدود جداً.", [
-          "يظهر علناً: الاسم الأول، العمر، المركز، المدينة، والفيديوهات المعتمدة.",
+          "لا يظهر الملف للعامة إلا إذا فعّل ولي الأمر ذلك بنفسه، ويمكنه إيقافه في أي وقت.",
+          "يظهر للعامة عند التفعيل: الاسم الأول، العمر، المركز، القدم المفضلة، والدولة فقط.",
+          "المدينة والنادي والفيديوهات المعتمدة تظهر للكشافين المعتمدين فقط.",
           "لا تظهر بيانات التواصل لأي كشّاف إلا بعد قبول ولي الأمر.",
           "تطّلع الإدارة على البيانات لأغراض المراجعة والأمان فقط.",
         ]),
@@ -263,7 +265,9 @@ const Map<String, List<PolicyDoc>> _legal = {
           "Withdrawing consent stops the profile from being shown.",
         ]),
         _S("6. Who sees the data", "Public visibility is very limited.", [
-          "Public: first name, age, position, city and approved videos.",
+          "The profile is not public unless the parent turns it on, and they can turn it off at any time.",
+          "When turned on, the public sees only: first name, age, position, preferred foot and country.",
+          "City, club and approved videos are shown to approved scouts only.",
           "No scout sees contact details before the parent accepts.",
           "The platform team accesses data for review and safety only.",
         ]),
@@ -454,7 +458,9 @@ const Map<String, List<PolicyDoc>> _legal = {
           "Le retrait du consentement arrête l'affichage du profil.",
         ]),
         _S("6. Qui voit les données", "La visibilité publique est très limitée.", [
-          "Public : prénom, âge, poste, ville et vidéos approuvées.",
+          "Le profil n'est public que si le parent l'active, et il peut le désactiver à tout moment.",
+          "Une fois activé, le public voit uniquement : prénom, âge, poste, pied préféré et pays.",
+          "La ville, le club et les vidéos approuvées sont réservés aux recruteurs validés.",
           "Aucun recruteur ne voit les coordonnées avant l'accord du parent.",
           "L'équipe accède aux données uniquement pour la vérification et la sécurité.",
         ]),

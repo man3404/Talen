@@ -115,6 +115,7 @@ class DbRows {
         featured: _int(r['featured'], 0) == 1,
         relationKey: (r['relation_key'] as String?) ?? 'rel_father',
         verified: _int(r['verified'], 1) == 1,
+        publicListed: _int(r['public_listed'], 0) == 1,
         videos: videos,
       );
 
@@ -158,6 +159,7 @@ class DbRows {
         typeKey: (r['type_key'] as String?) ?? 'scout_independent',
         countryKey: (r['country_key'] as String?) ?? 'c_other',
         date: (r['date'] as String?) ?? '',
+        orgName: (r['org_name'] as String?) ?? '',
         status: RequestStatus.values.asNameMap()[r['status']] ?? RequestStatus.fresh,
       );
 

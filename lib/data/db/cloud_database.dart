@@ -279,6 +279,35 @@ class CloudDatabase implements DataStore {
   @override
   Future<void> updatePlayer(Player pl) => _update('players', pl.id, DbRows.playerChanges(pl)..remove('verified'));
 
+  /// موافقة ولي الأمر على ظهور البطاقة المختصرة للعامة
+  Future<void> setPublicListed(String playerId, bool listed) =>
+      _update('players', playerId, {'public_listed': listed ? 1 : 0});
+
+  /// بطاقات العامة: القاعدة ترسل الحقول المسموحة فقط
+  Future<List<Player>> publicPlayers() async {
+    final rows = await _client.rpc('public_players') as List<dynamic>;
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        Player(
+          id: r['card_id'] as String,
+          firstName: r['first_name'] as String,
+          age: (r['age'] as num).toInt(),
+          positionKey: r['position_key'] as String,
+          footKey: (r['foot_key'] as String?) ?? 'foot_right',
+          countryKey: (r['country_key'] as String?) ?? 'c_other',
+          cityKey: 'city_unknown',
+        ),
+    ];
+  }
+
+  /// null إذا لم يعد الطلب مقبولاً
+  Future<GuardianContact?> guardianContact(String requestId) async {
+    final rows = await _client.rpc('guardian_contact', params: {'req': requestId}) as List<dynamic>;
+    if (rows.isEmpty) return null;
+    final r = rows.first as Map<String, dynamic>;
+    return (name: '${r['full_name'] ?? ''}', phone: '${r['phone'] ?? ''}', email: '${r['email'] ?? ''}');
+  }
+
   /// الفيديوهات والطلبات المرتبطة تُحذف تلقائياً (on delete cascade)
   @override
   Future<void> deletePlayer(String id) => _client.from('players').delete().eq('id', id);

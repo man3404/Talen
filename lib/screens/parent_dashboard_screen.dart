@@ -378,6 +378,23 @@ class _ChildCard extends StatelessWidget {
             ],
           ),
           _VerifyAction(player: p),
+          if (context.app.cloud != null) ...[
+            const SizedBox(height: 10),
+            SwitchListTile(
+              value: p.publicListed,
+              activeColor: AppColors.green,
+              contentPadding: EdgeInsets.zero,
+              onChanged: (v) => context.app.setPublicListed(p, v),
+              title: Text(context.t('pub_switch_t'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(
+                [
+                  context.t('pub_switch_b'),
+                  if (p.publicListed && !p.verified) context.t('pub_switch_wait'),
+                ].join('\n'),
+                style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -541,6 +558,26 @@ class _RequestCard extends StatelessWidget {
 
   final ScoutRequest request;
 
+  /// القبول يشارك رقم ولي الأمر وبريده، لذلك نطلب تأكيداً واضحاً
+  Future<void> _accept(BuildContext context) async {
+    final app = context.app;
+    if (app.cloud != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(ctx.t('share_t')),
+          content: Text(ctx.t('share_b', {'name': request.name})),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.t('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.t('accept'))),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    app.setRequestStatus(request.id, RequestStatus.accepted);
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = request;
@@ -557,7 +594,9 @@ class _RequestCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(r.name, style: AppTheme.display(18)),
-                    Text('${context.t(r.typeKey)} • ${context.t(r.countryKey)}', style: const TextStyle(color: AppColors.muted)),
+                    Text(
+                        [context.t(r.typeKey), if (r.orgName.isNotEmpty) r.orgName, context.t(r.countryKey)].join(' • '),
+                        style: const TextStyle(color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -595,12 +634,19 @@ class _RequestCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Text(context.t('contact_placeholder'), style: const TextStyle(color: AppColors.success, fontSize: 12.5)),
+                  Text(context.t(app.cloud == null ? 'contact_placeholder' : 'share_on'),
+                      style: const TextStyle(color: AppColors.success, fontSize: 12.5)),
+                  if (app.cloud != null)
+                    TextButton.icon(
+                      onPressed: () => app.setRequestStatus(r.id, RequestStatus.rejected),
+                      icon: const Icon(Icons.visibility_off_outlined),
+                      label: Text(context.t('share_stop')),
+                    ),
                 ],
               ),
             )
           else if (r.status == RequestStatus.fresh) ...[
-            Text(context.t('contact_hidden'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text(context.t(app.cloud == null ? 'contact_hidden' : 'share_hidden'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -609,7 +655,7 @@ class _RequestCard extends StatelessWidget {
                     label: context.t('accept'),
                     icon: Icons.check_rounded,
                     height: 44,
-                    onPressed: () => app.setRequestStatus(r.id, RequestStatus.accepted),
+                    onPressed: () => _accept(context),
                   ),
                 ),
                 const SizedBox(width: 10),

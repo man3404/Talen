@@ -97,5 +97,63 @@ const Map<String, List<String>> kStringsAuth = {
     "The video is larger than 50 MB. Lower its quality and try again.",
     "La vidéo dépasse 50 Mo. Réduisez sa qualité et réessayez."
   ],
+  'pub_kicker': ["مواهب معتمدة", "Verified talents", "Talents vérifiés"],
+  'pub_title': ["مواهبنا", "Our talents", "Nos talents"],
+  'pub_sub': [
+    "بطاقات مختصرة بموافقة أولياء الأمور. التفاصيل والفيديوهات للكشافين المعتمدين فقط.",
+    "Short cards shown with the parents' consent. Details and videos are for approved scouts only.",
+    "Fiches résumées avec l'accord des parents. Détails et vidéos réservés aux recruteurs validés."
+  ],
+  'pub_contact': ["تواصل", "Contact", "Contacter"],
+  'pub_contact_t': ["التواصل يتم عبر ولي الأمر", "Contact goes through the parent", "Le contact passe par le parent"],
+  'pub_contact_b': [
+    "لحماية الأطفال، يرسل طلبات التواصل الكشّافون المعتمدون فقط. سجّل ككشّاف، وبعد موافقة الإدارة أرسل طلبك من ملف اللاعب إلى ولي أمره.",
+    "To protect children, only approved scouts can send contact requests. Register as a scout; once approved, send your request to the parent from the player's profile.",
+    "Pour protéger les enfants, seuls les recruteurs validés peuvent demander un contact. Inscrivez-vous comme recruteur, puis envoyez votre demande au parent depuis le profil du joueur."
+  ],
+  'pub_contact_parent_b': [
+    "طلبات التواصل متاحة لحسابات الكشافين المعتمدين فقط.",
+    "Contact requests are available to approved scout accounts only.",
+    "Les demandes de contact sont réservées aux recruteurs validés."
+  ],
+  'pub_switch_t': ["إظهار بطاقة مختصرة للعامة", "Show a short card to the public", "Afficher une fiche résumée au public"],
+  'pub_switch_b': [
+    "يظهر للجميع: الاسم الأول والعمر والمركز والقدم المفضلة والدولة. لا تظهر المدينة ولا النادي ولا الفيديو ولا بياناتك.",
+    "Everyone sees: first name, age, position, preferred foot and country. City, club, videos and your details stay hidden.",
+    "Visible par tous : prénom, âge, poste, pied fort et pays. Ville, club, vidéos et vos coordonnées restent masqués."
+  ],
+  'pub_switch_wait': [
+    "تظهر البطاقة بعد أن تعتمد الإدارة طلب التحقق.",
+    "The card appears once the admin team approves your verification.",
+    "La fiche apparaîtra après validation de votre vérification."
+  ],
+  'share_t': ["مشاركة بيانات التواصل؟", "Share your contact details?", "Partager vos coordonnées ?"],
+  'share_b': [
+    "سيظهر اسمك ورقم جوالك وبريدك للكشّاف {name}. يمكنك إيقاف المشاركة لاحقاً، لكنه قد يكون احتفظ بها.",
+    "Your name, phone and email will be shown to the scout {name}. You can stop sharing later, but they may have kept them.",
+    "Votre nom, téléphone et e-mail seront visibles pour le recruteur {name}. Vous pourrez arrêter le partage, mais il aura pu les conserver."
+  ],
+  'share_on': [
+    "يرى الكشّاف اسمك ورقم جوالك وبريدك.",
+    "The scout can see your name, phone and email.",
+    "Le recruteur voit votre nom, téléphone et e-mail."
+  ],
+  'share_stop': ["إيقاف المشاركة", "Stop sharing", "Arrêter le partage"],
+  'share_hidden': [
+    "لا يرى الكشّاف رقمك أو بريدك قبل القبول.",
+    "The scout cannot see your phone or email until you accept.",
+    "Le recruteur ne voit ni votre téléphone ni votre e-mail avant votre accord."
+  ],
+  'guardian_contact': ["بيانات ولي الأمر", "Parent's contact details", "Coordonnées du parent"],
+  'guardian_contact_note': [
+    "تواصل مع ولي الأمر فقط، ولا تتواصل مع الطفل مباشرة.",
+    "Contact the parent only, never the child directly.",
+    "Contactez uniquement le parent, jamais l'enfant directement."
+  ],
+  'guardian_contact_none': [
+    "لم تعد البيانات متاحة. ربما أوقف ولي الأمر المشاركة.",
+    "The details are no longer available. The parent may have stopped sharing.",
+    "Coordonnées indisponibles. Le parent a peut-être arrêté le partage."
+  ],
   'no_alerts': ["لا توجد تنبيهات حالياً.", "No alerts right now.", "Aucune alerte pour le moment."],
 };

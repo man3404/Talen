@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/player_card.dart';
+import '../widgets/public_player_card.dart';
 
 /// الصفحة الرئيسية (Landing) — تحويل لصفحة Meta AI3
 class HomeScreen extends StatefulWidget {
@@ -124,9 +125,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ResponsiveCenter(maxWidth: 1180, child: _HowItWorks(key: _howKey, wide: wide)),
 
             // ---------- لاعبون مميزون ----------
-            if (app.featured.isNotEmpty) ...[
+            if ((canSearch ? app.featured : app.publicPlayers).isNotEmpty) ...[
               const SizedBox(height: 44),
-              ResponsiveCenter(maxWidth: 1180, child: _Featured(key: _playersKey)),
+              ResponsiveCenter(maxWidth: 1180, child: _Featured(key: _playersKey, public: !canSearch)),
             ],
 
             // ---------- الأمان ----------
@@ -790,15 +791,24 @@ class _HowItWorks extends StatelessWidget {
 
 // =====================================================================
 class _Featured extends StatelessWidget {
-  const _Featured({super.key});
+  const _Featured({super.key, required this.public});
+
+  /// بطاقات مختصرة للعامة بدل الملفات الكاملة
+  final bool public;
 
   @override
   Widget build(BuildContext context) {
-    final players = context.app.featured;
+    final app = context.app;
+    final players = public ? app.publicPlayers : app.featured;
+    final cloud = app.cloud != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionTitle(context.t('featured_title'), kicker: context.t('featured_kicker'), subtitle: context.t('featured_sub')),
+        SectionTitle(
+          context.t(cloud ? 'pub_title' : 'featured_title'),
+          kicker: context.t(cloud ? 'pub_kicker' : 'featured_kicker'),
+          subtitle: public ? context.t('pub_sub') : (cloud ? null : context.t('featured_sub')),
+        ),
         const SizedBox(height: 18),
         LayoutBuilder(builder: (context, c) {
           final cols = c.maxWidth >= 1000 ? 4 : (c.maxWidth >= 560 ? 2 : 1);
@@ -807,7 +817,7 @@ class _Featured extends StatelessWidget {
           return Wrap(
             spacing: gap,
             runSpacing: gap,
-            children: [for (final p in players) SizedBox(width: w, child: FeaturedPlayerCard(player: p))],
+            children: [for (final p in players) SizedBox(width: w, child: public ? PublicPlayerCard(player: p) : FeaturedPlayerCard(player: p))],
           );
         }),
       ],

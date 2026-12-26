@@ -59,6 +59,7 @@ class Player {
     this.featured = false,
     this.relationKey = 'rel_father',
     this.verified = true,
+    this.publicListed = false,
     List<PlayerVideo>? videos,
   }) : videos = videos ?? [];
 
@@ -91,6 +92,9 @@ class Player {
 
   /// هل اعتمدت الإدارة تحقق ولي الأمر؟ لا يظهر الملف للكشافين قبل ذلك
   bool verified;
+
+  /// وافق ولي الأمر على ظهور بطاقة مختصرة للعامة (مغلق افتراضياً)
+  bool publicListed;
   final List<PlayerVideo> videos;
 
   Color get color => Color(colorValue);
@@ -108,6 +112,7 @@ class ScoutRequest {
     required this.countryKey,
     required this.date,
     this.playerId,
+    this.orgName = '',
     this.status = RequestStatus.fresh,
   });
 
@@ -117,6 +122,9 @@ class ScoutRequest {
   final String countryKey;
   final String date;
   final String? playerId;
+
+  /// جهة الكشّاف (نادٍ أو أكاديمية)
+  final String orgName;
   RequestStatus status;
 }
 
@@ -166,6 +174,9 @@ class ScoutApplication {
   AppStatus status;
   final String createdAt;
 }
+
+/// بيانات ولي الأمر التي تظهر للكشّاف بعد قبول طلبه
+typedef GuardianContact = ({String name, String phone, String email});
 
 /// قوائم ثابتة تستخدمها الشاشات (مفاتيح ترجمة)
 class Lists {

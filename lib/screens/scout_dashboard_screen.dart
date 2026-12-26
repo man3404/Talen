@@ -1215,6 +1215,12 @@ class _RequestsView extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (app.cloud != null && app.contactStatusFor(p.id) == RequestStatus.accepted)
+                    IconButton(
+                      tooltip: context.t('guardian_contact'),
+                      onPressed: () => _showGuardianContact(context, p),
+                      icon: const Icon(Icons.contact_phone_outlined, color: AppColors.green),
+                    ),
                   _StatusPill(app.contactStatusFor(p.id)),
                 ],
               ),
@@ -1223,6 +1229,44 @@ class _RequestsView extends StatelessWidget {
       ],
     );
   }
+}
+
+/// بيانات ولي الأمر بعد قبوله. تُقرأ من القاعدة عند الطلب ولا تُحفظ في التطبيق
+void _showGuardianContact(BuildContext context, Player player) {
+  final app = context.app;
+  final request = app.scoutRequests.firstWhere((r) => r.playerId == player.id);
+  final future = app.cloud!.guardianContact(request.id);
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.t('guardian_contact')),
+      content: FutureBuilder<GuardianContact?>(
+        future: future,
+        builder: (ctx, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+          }
+          if (snap.hasError) return Text(ctx.t('auth_failed'));
+          final c = snap.data;
+          if (c == null) return Text(ctx.t('guardian_contact_none'));
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 8),
+              SelectableText(c.phone, textDirection: TextDirection.ltr),
+              const SizedBox(height: 4),
+              SelectableText(c.email, textDirection: TextDirection.ltr),
+              const SizedBox(height: 12),
+              Text(ctx.t('guardian_contact_note'), style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+            ],
+          );
+        },
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.t('close')))],
+    ),
+  );
 }
 
 class _StatusPill extends StatelessWidget {
