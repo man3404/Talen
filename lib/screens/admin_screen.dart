@@ -5,6 +5,7 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/db/app_database.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/video_box.dart';
 
@@ -128,11 +129,16 @@ class _AdminScreenState extends State<AdminScreen> {
           children: [
             const Icon(Icons.insert_drive_file_outlined, color: AppColors.muted, size: 18),
             const SizedBox(width: 6),
-            Text(app.storageName == 'SQLite' ? AppDatabase.fileName : 'localStorage',
+            Text(
+                switch (app.storageName) {
+                  'Supabase' => 'talent_scout',
+                  'SQLite' => AppDatabase.fileName,
+                  _ => 'localStorage',
+                },
                 style: const TextStyle(fontWeight: FontWeight.w800)),
             const Spacer(),
             app.hasDatabase
-                ? Pill('${app.storageName == 'SQLite' ? 'SQLite' : context.t('browser_storage')} ✓',
+                ? Pill('${app.storageName == 'Browser storage' ? context.t('browser_storage') : app.storageName} ✓',
                     bg: AppColors.greenSoft, fg: AppColors.success)
                 : Pill(context.t('memory_mode'), bg: AppColors.dangerSoft, fg: AppColors.danger),
           ],
@@ -183,10 +189,12 @@ class _AdminScreenState extends State<AdminScreen> {
             );
           },
         ),
-        const SizedBox(height: 14),
-        Text(context.t('reset_hint'), style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-        const SizedBox(height: 10),
-        AppButton(label: context.t('reset_demo'), style: BtnStyle.danger, icon: Icons.restart_alt_rounded, onPressed: _reset),
+        if (app.cloud == null) ...[
+          const SizedBox(height: 14),
+          Text(context.t('reset_hint'), style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          AppButton(label: context.t('reset_demo'), style: BtnStyle.danger, icon: Icons.restart_alt_rounded, onPressed: _reset),
+        ],
       ],
     );
 
@@ -211,6 +219,18 @@ class _AdminScreenState extends State<AdminScreen> {
                           title: context.t('admin_panel'),
                           subtitle: context.t('platform_demo'),
                           logo: const LogoBox(size: 42, child: Icon(Icons.admin_panel_settings_outlined, color: AppColors.green)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (app.cloud != null)
+                                IconButton(
+                                  tooltip: context.t('refresh'),
+                                  onPressed: app.refresh,
+                                  icon: const Icon(Icons.refresh_rounded, color: AppColors.white),
+                                ),
+                              const AccountButton(),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 14),
                         Text(context.t('admin_sub'), style: const TextStyle(color: AppColors.white70, height: 1.6)),

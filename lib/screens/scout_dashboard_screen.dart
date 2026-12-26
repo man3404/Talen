@@ -6,7 +6,13 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
+
+/// اسم الكشّاف ونوعه وبلده: من الحساب، أو القيم التجريبية في الوضع المحلي
+String _scoutName(BuildContext c) => c.app.cloud == null ? 'Karim' : (c.app.account?.shortName ?? '');
+String _scoutType(BuildContext c) => c.t(c.app.account?.application?.scoutType ?? 'scout_independent');
+String _scoutCountry(BuildContext c) => c.t(c.app.account?.application?.countryKey ?? 'c_ma');
 
 /// لوحة الكشّاف (SCOUTLAB) — تحويل لصفحة Meta AI1
 enum ScoutTab { overview, search, saved, requests, inbox, outbox, notifications, settings }
@@ -24,8 +30,6 @@ class _ScoutDashboardScreenState extends State<ScoutDashboardScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late ScoutTab _tab = widget.initialTab;
   String _query = '';
-
-  static const _scoutName = 'Karim';
 
   void _select(ScoutTab t, {bool closeDrawer = false}) {
     if (closeDrawer) Navigator.of(context).pop();
@@ -63,7 +67,7 @@ class _ScoutDashboardScreenState extends State<ScoutDashboardScreen> {
       children: [
         _Header(
           title: _tabTitle(_tab),
-          subtitle: context.t('sd_welcome', {'name': _scoutName}),
+          subtitle: context.t('sd_welcome', {'name': _scoutName(context)}),
           showMenu: !wide,
           onMenu: () => _scaffoldKey.currentState?.openDrawer(),
           onBell: () => setState(() => _tab = ScoutTab.notifications),
@@ -230,7 +234,7 @@ class _SidebarState extends State<_Sidebar> {
                           textDirection: TextDirection.ltr,
                           style: AppTheme.display(18, weight: FontWeight.w900),
                         ),
-                        Text(context.t('sd_demo_only'), style: const TextStyle(color: AppColors.white70, fontSize: 11.5)),
+                        Text(context.t(app.cloud == null ? 'sd_demo_only' : 'role_scout'), style: const TextStyle(color: AppColors.white70, fontSize: 11.5)),
                       ],
                     ),
                   ),
@@ -279,9 +283,11 @@ class _SidebarState extends State<_Sidebar> {
                     item(ScoutTab.requests, Icons.send_outlined, 'sd_sent_requests',
                         child: true, trailing: _CountBadge(app.contactRequested.length)),
                   label('sd_communication'),
-                  group(Icons.mail_outline_rounded, 'sd_mail', _mailOpen, () => setState(() => _mailOpen = !_mailOpen),
-                      badge: _CountBadge(mailCount, gold: true)),
-                  if (_mailOpen) ...[
+                  // البريد الداخلي رسائل تجريبية فقط حتى الآن
+                  if (app.cloud == null)
+                    group(Icons.mail_outline_rounded, 'sd_mail', _mailOpen, () => setState(() => _mailOpen = !_mailOpen),
+                        badge: _CountBadge(mailCount, gold: true)),
+                  if (app.cloud == null && _mailOpen) ...[
                     item(ScoutTab.inbox, Icons.inbox_outlined, 'sd_inbox', child: true),
                     item(ScoutTab.outbox, Icons.send_outlined, 'sd_outbox', child: true),
                   ],
@@ -320,17 +326,19 @@ class _SidebarState extends State<_Sidebar> {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.white10))),
               child: Row(
                 children: [
-                  const InitialAvatar(letter: 'K', size: 40, bg: AppColors.gold, fg: AppColors.green),
+                  InitialAvatar(letter: _initial(context), size: 40, bg: AppColors.gold, fg: AppColors.green),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Karim — ${context.t('scout_independent')}',
+                        Text('${_scoutName(context)} — ${_scoutType(context)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                        Text('Karim • ${context.t('c_ma')} • ${context.t('sd_north_africa')}',
+                        Text(app.cloud == null
+                                ? 'Karim • ${context.t('c_ma')} • ${context.t('sd_north_africa')}'
+                                : _scoutCountry(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: AppColors.white70, fontSize: 11.5)),
@@ -419,17 +427,18 @@ class _Header extends StatelessWidget {
         ),
         if (!narrow) ...[
           const SizedBox(width: 4),
-          const InitialAvatar(letter: 'K', size: 36, bg: AppColors.green),
+          InitialAvatar(letter: _initial(context), size: 36, bg: AppColors.green),
           const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Karim', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-              Text(context.t('scout_independent'), style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+              Text(_scoutName(context), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              Text(_scoutType(context), style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
             ],
           ),
         ],
+        const AccountButton(onDark: false),
       ],
     );
 
@@ -476,6 +485,8 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // بطاقة "هذا الأسبوع" أرقامها تجريبية
+    final demo = context.app.cloud == null;
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 860;
       final activity = _ActivityCard(onTab: onTab);
@@ -488,7 +499,7 @@ class _Overview extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final w in <Widget>[activity, status, week, suggested, alerts])
+            for (final w in <Widget>[activity, status, if (demo) week, suggested, alerts])
               Padding(padding: const EdgeInsets.only(bottom: 14), child: w),
           ],
         );
@@ -502,8 +513,10 @@ class _Overview extends StatelessWidget {
               Expanded(flex: 5, child: activity),
               const SizedBox(width: 14),
               const Expanded(flex: 3, child: status),
-              const SizedBox(width: 14),
-              const Expanded(flex: 3, child: week),
+              if (demo) ...const [
+                SizedBox(width: 14),
+                Expanded(flex: 3, child: week),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -533,7 +546,7 @@ class _ActivityCard extends StatelessWidget {
       ('${app.savedPlayers.length}', 'sd_stat_saved'),
       ('${app.contactRequested.length}', 'sd_stat_sent'),
       ('${app.requestsWithStatus(RequestStatus.accepted)}', 'sd_stat_accepted'),
-      ('47', 'sd_stat_views'),
+      if (app.cloud == null) ('47', 'sd_stat_views'),
     ];
     return AppCard(
       color: AppColors.greenDark,
@@ -813,7 +826,7 @@ class _LatestAlertsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              SizedBox(
+              if (context.app.cloud == null) SizedBox(
                 width: 64,
                 height: 64,
                 child: Stack(
@@ -841,7 +854,7 @@ class _LatestAlertsCard extends StatelessWidget {
                     Text(context.t('sd_latest_alerts'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                     Text(context.t('sd_alerts_today', {'n': alerts.length}),
                         style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                    Text(context.t('sd_tasks_done'), style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                    if (context.app.cloud == null) Text(context.t('sd_tasks_done'), style: const TextStyle(color: AppColors.muted, fontSize: 11.5)),
                   ],
                 ),
               ),
@@ -962,11 +975,17 @@ class _PlayerTile extends StatelessWidget {
 // =====================================================================
 // التنبيهات (مشتقة من حالة الطلبات + تنبيه ثابت)
 // =====================================================================
+String _initial(BuildContext context) {
+  final name = _scoutName(context);
+  return name.isEmpty ? '?' : name.characters.first.toUpperCase();
+}
+
 typedef _Alert = ({IconData icon, Color color, String title, String body, String time});
 
 List<_Alert> _scoutAlerts(BuildContext context) {
   final app = context.app;
   final list = <_Alert>[];
+  final demo = app.cloud == null;
   for (final r in app.scoutRequests) {
     if (r.status == RequestStatus.accepted) {
       list.add((
@@ -974,7 +993,7 @@ List<_Alert> _scoutAlerts(BuildContext context) {
         color: const Color(0xFF0E7A4B),
         title: context.t('sd_al_accepted_t'),
         body: context.t('sd_al_accepted_b'),
-        time: context.t('sd_time_2h'),
+        time: demo ? context.t('sd_time_2h') : r.date,
       ));
     } else if (r.status == RequestStatus.rejected) {
       list.add((
@@ -982,10 +1001,12 @@ List<_Alert> _scoutAlerts(BuildContext context) {
         color: const Color(0xFFE05252),
         title: context.t('sd_al_rejected_t'),
         body: context.t('sd_al_rejected_b'),
-        time: context.t('sd_time_5h'),
+        time: demo ? context.t('sd_time_5h') : r.date,
       ));
     }
   }
+  // ما يلي تنبيهات تجريبية ثابتة
+  if (!demo) return list;
   if (list.every((a) => a.color != const Color(0xFFE05252))) {
     list.add((
       icon: Icons.cancel_outlined,
@@ -1296,7 +1317,11 @@ class _NotificationsView extends StatelessWidget {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final a in alerts) _AlertTile(alert: a)],
+        children: [
+          if (alerts.isEmpty)
+            Text(context.t('no_alerts'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+          for (final a in alerts) _AlertTile(alert: a),
+        ],
       ),
     );
   }
@@ -1392,7 +1417,7 @@ class _Footer extends StatelessWidget {
       spacing: 12,
       runSpacing: 6,
       children: [
-        Text(context.t('sd_footer_demo'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+        if (context.app.cloud == null) Text(context.t('sd_footer_demo'), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [

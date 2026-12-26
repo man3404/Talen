@@ -5,6 +5,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// تطبيق الإدارة (-t lib/main_admin.dart) له معرّف واسم مستقلان، فيُثبَّت بجانب التطبيق الأساسي
+val isAdminApp = (project.findProperty("target") as String?)?.contains("main_admin") == true
+
 android {
     namespace = "com.example.talent_scout"
     compileSdk = flutter.compileSdkVersion
@@ -28,6 +31,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        if (isAdminApp) applicationIdSuffix = ".admin"
+        manifestPlaceholders["appLabel"] = if (isAdminApp) "إدارة موهبة" else "talent_scout"
     }
 
     buildTypes {

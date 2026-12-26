@@ -623,11 +623,11 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "سياسة ولي الأمر",
       summary: "يتحكم ولي الأمر في ملف الطفل والموافقة وكل طلب تواصل. لا يُنشر أي محتوى أو يُشارك دون موافقة ولي الأمر.",
-      appliesTo: "الأب أو الأم أو القريب البالغ أو الوصي القانوني للاعب عمره 11–16 عامًا",
+      appliesTo: "الأب أو الأم أو الوصي القانوني للاعب عمره 11–16 عامًا",
       sections: [
-        _S("1. من هو ولي الأمر؟", "ولي الأمر هو الأب أو الأم، أو قريب بالغ مسؤول عن اللاعب (جد، عم، خال، أخ بالغ…)، أو وصي قانوني.", [
+        _S("1. من هو ولي الأمر؟", "ولي الأمر هو الأب أو الأم أو الوصي القانوني فقط.", [
           "يحدّد ولي الأمر صلة قرابته بكل موهبة عند إضافتها.",
-          "لغير الأب والأم يُطلب إثبات وصاية أو موافقة مكتوبة من الأب أو الأم قبل نشر الملف.",
+          "يُطلب من الوصي القانوني إثبات الوصاية قبل نشر الملف.",
           "يمكن لحساب ولي الأمر إدارة أكثر من موهبة.",
           "يجب أن يكون ولي الأمر بالغًا ومسؤولًا عن نشاط الحساب.",
         ]),
@@ -749,11 +749,11 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "Parent Policy",
       summary: "The parent controls the child's profile, consent and every contact request. Nothing is published or shared without parental approval.",
-      appliesTo: "The father, mother, adult relative or legal guardian of a player aged 11–16",
+      appliesTo: "The father, mother or legal guardian of a player aged 11–16",
       sections: [
-        _S("1. Who is the parent?", "The parent is the father or mother, an adult relative responsible for the player (grandfather, uncle, adult brother…), or a legal guardian.", [
+        _S("1. Who is the parent?", "The parent is the father, the mother or the legal guardian only.", [
           "The parent states their relationship to each talent when adding them.",
-          "Anyone other than the father or mother must provide proof of guardianship or a parent's written consent before the profile is published.",
+          "A legal guardian must provide proof of guardianship before the profile is published.",
           "One parent account can manage more than one talent.",
           "The parent must be an adult responsible for account activity.",
         ]),
@@ -875,11 +875,11 @@ const Map<String, List<PolicyDoc>> _users = {
       id: 'parent',
       title: "Politique parent",
       summary: "Le parent contrôle le profil de l'enfant, le consentement et chaque demande de contact. Rien n'est publié ni partagé sans son accord.",
-      appliesTo: "Le père, la mère, un proche majeur ou le tuteur légal d'un joueur de 11 à 16 ans",
+      appliesTo: "Le père, la mère ou le tuteur légal d'un joueur de 11 à 16 ans",
       sections: [
-        _S("1. Qui est le parent ?", "Le parent est le père ou la mère, un proche majeur responsable du joueur (grand-père, oncle, frère majeur…) ou un tuteur légal.", [
+        _S("1. Qui est le parent ?", "Le parent est uniquement le père, la mère ou le tuteur légal.", [
           "Le parent indique son lien avec chaque talent lors de l'ajout.",
-          "Hors père et mère, une preuve de tutelle ou l'accord écrit d'un parent est requis avant la publication du profil.",
+          "Le tuteur légal doit fournir une preuve de tutelle avant la publication du profil.",
           "Un compte parent peut gérer plusieurs talents.",
           "Le parent doit être majeur et responsable de l'activité du compte.",
         ]),

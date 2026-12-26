@@ -2,15 +2,21 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart' show VideoPlayerController;
 
 import '../data/db/app_database.dart';
+import '../data/db/cloud_database.dart';
+import '../data/db/supabase_config.dart';
 import '../data/json_codec.dart';
 import '../data/models.dart';
 import '../data/seed.dart';
 import '../data/video/video_store.dart';
 
 /// الحالة العامة للتطبيق.
+/// - إذا ضُبط مفتاح Supabase: القاعدة السحابية مع حسابات وصلاحيات
+/// وإلا فالتخزين المحلي ببيانات تجريبية وبلا حسابات:
 /// - الجوال وسطح المكتب: قاعدة SQLite (talent_scout.db)
 /// - الويب: تخزين المتصفح المحلي (localStorage) — يعمل على أي استضافة
 /// كل تعديل يُحفظ مباشرة ويبقى بعد تحديث الصفحة أو إغلاق التطبيق.
@@ -18,9 +24,18 @@ class AppState extends ChangeNotifier {
   AppState._(this._db, {this.dbOpenError, SharedPreferences? prefs})
       : _prefs = prefs;
 
-  /// قاعدة SQLite (null على الويب أو عند الفشل)
-  final AppDatabase? _db;
-  AppDatabase get _d => _db!;
+  /// Supabase أو SQLite (null عند استخدام تخزين المتصفح أو الذاكرة)
+  final DataStore? _db;
+  DataStore get _d => _db!;
+
+  /// القاعدة السحابية (null في الوضع المحلي)
+  CloudDatabase? get cloud {
+    final db = _db;
+    return db is CloudDatabase ? db : null;
+  }
+
+  /// الحساب الحالي (null للزائر أو في الوضع المحلي)
+  Account? get account => cloud?.account;
 
   /// تخزين المتصفح (يُستخدم عندما لا توجد SQLite)
   final SharedPreferences? _prefs;
@@ -34,10 +49,14 @@ class AppState extends ChangeNotifier {
 
   /// اسم طريقة التخزين الحالية
   String get storageName =>
-      _db != null ? 'SQLite' : (_prefs != null ? 'Browser storage' : 'Memory');
+      _db?.name ?? (_prefs != null ? 'Browser storage' : 'Memory');
 
   static Future<AppState> load() async {
     String? error;
+    if (SupabaseConfig.isConfigured) {
+      // عند الفشل تظهر شاشة "إعادة المحاولة" (main.dart) ولا ننتقل لبيانات محلية
+      return _loadCloud().timeout(const Duration(seconds: 25));
+    }
     if (!kIsWeb) {
       try {
         final db =
@@ -62,6 +81,12 @@ class AppState extends ChangeNotifier {
       state._loadSeedInMemory();
       return state;
     }
+  }
+
+  static Future<AppState> _loadCloud() async {
+    final state = AppState._(await CloudDatabase.open());
+    await state._reload();
+    return state;
   }
 
   // ---------------- تخزين المتصفح ----------------
@@ -235,18 +260,67 @@ class AppState extends ChangeNotifier {
   void Function(Object error)? onDbError;
 
   /// تنفيذ كتابة في قاعدة البيانات مع إظهار أي خطأ دون إيقاف الواجهة
-  Future<void> _write(Future<void> Function() op) async {
+  /// يعيد false إذا لم يُحفظ التغيير
+  Future<bool> _write(Future<void> Function() op) async {
+    if (cloud != null) {
+      var saved = true;
+      try {
+        await op();
+      } catch (e, st) {
+        debugPrint('Supabase write failed: $e\n$st');
+        saved = false;
+        onDbError?.call(e);
+      }
+      // القاعدة هي المرجع: نعيد القراءة لنعرض ما حُفظ فعلاً
+      await refresh();
+      return saved;
+    }
     if (_db == null) {
-      // الويب: نحفظ نسخة كاملة من البيانات في تخزين المتصفح
+      // بلا قاعدة: نحفظ نسخة كاملة من البيانات في تخزين المتصفح
       await _saveSnapshot();
-      return;
+      return true;
     }
     try {
       await op();
+      return true;
     } catch (e, st) {
       debugPrint('DB error: $e\n$st');
       onDbError?.call(e);
+      return false;
     }
+  }
+
+  // ---------------- الحساب ----------------
+  /// يجلب آخر البيانات من السيرفر
+  Future<void> refresh() async {
+    if (cloud == null) return;
+    try {
+      await _reload();
+    } catch (e, st) {
+      debugPrint('Supabase refresh failed: $e\n$st');
+      onDbError?.call(e);
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    final db = cloud!;
+    await db.signIn(email, password);
+    await _reload();
+    if (account == null) throw const AppError('auth_failed');
+    // طفل سُجّل قبل تأكيد البريد
+    await _write(db.addPendingChild);
+  }
+
+  Future<void> signOut() async {
+    await cloud?.signOut();
+    await _reload();
+  }
+
+  /// معرّف لا يتكرر بين المستخدمين
+  String _newId(String prefix) {
+    final id = '${prefix}_${DateTime.now().millisecondsSinceEpoch}';
+    final uid = account?.id;
+    return uid == null ? id : '${id}_${uid.substring(0, 8)}';
   }
 
   // ---------------- اللغة ----------------
@@ -400,6 +474,8 @@ class AppState extends ChangeNotifier {
       .toList();
 
   String nextVerificationId() {
+    // ولي الأمر لا يرى طلبات غيره، فلا يمكن حساب الرقم التالي من القائمة
+    if (cloud != null) return 'VR-${DateTime.now().millisecondsSinceEpoch ~/ 100 % 100000000}';
     var last = 1000;
     for (final id in [
       ...verifications.map((v) => v.id),
@@ -411,10 +487,11 @@ class AppState extends ChangeNotifier {
     return 'VR-${last + 1}';
   }
 
-  Future<void> submitVerification(GuardianVerification v) async {
+  /// يعيد false إذا لم يُحفظ الطلب
+  Future<bool> submitVerification(GuardianVerification v) async {
     verifications.insert(0, v);
     notifyListeners();
-    await _write(() => _d.insertVerification(v));
+    return _write(() => _d.insertVerification(v));
   }
 
   /// قرار الإدارة: يحدّث الطلب وملف الطفل، ويضيف سطر تدقيق وتنبيهاً لولي الأمر
@@ -463,7 +540,8 @@ class AppState extends ChangeNotifier {
   /// حالة طلب التواصل الذي أرسله الكشّاف لهذا اللاعب
   RequestStatus contactStatusFor(String playerId) {
     for (final r in scoutRequests) {
-      if (r.playerId == playerId && r.name == 'Demo Scout') return r.status;
+      if (r.playerId == playerId &&
+          (cloud != null || r.name == 'Demo Scout')) return r.status;
     }
     return RequestStatus.fresh;
   }
@@ -472,10 +550,13 @@ class AppState extends ChangeNotifier {
       scoutRequests.where((r) => r.status == s).length;
 
   // ---------------- الأندية ----------------
-  Future<void> submitClubInterest(ClubInterest c) async {
+  /// يعيد false إذا لم يُحفظ
+  Future<bool> submitClubInterest(ClubInterest c) async {
+    final db = cloud;
+    if (db != null) return _write(() => db.insertClubInterest(c));
     clubInterests.insert(0, c);
     notifyListeners();
-    await _write(() => _d.setSetting('club_interests',
+    return _write(() => _d.setSetting('club_interests',
         jsonEncode([for (final x in clubInterests) x.toJson()])));
   }
 
@@ -502,6 +583,19 @@ class AppState extends ChangeNotifier {
   /// طلب تواصل من الكشّاف — يظهر لولي الأمر في لوحته إذا كان اللاعب من أطفاله
   Future<void> requestContact(String id) async {
     if (contactRequested.contains(id)) return;
+    if (cloud != null) {
+      // القاعدة تملأ بيانات الكشّاف وتنبّه ولي الأمر
+      final request = ScoutRequest(
+        id: _newId('req'),
+        playerId: id,
+        name: '',
+        typeKey: '',
+        countryKey: '',
+        date: _today(),
+      );
+      await _write(() => _d.insertScoutRequest(request));
+      return;
+    }
     contactRequested.add(id);
     final player = playerById(id);
     final forChild = player != null && player.isChild;
@@ -541,7 +635,10 @@ class AppState extends ChangeNotifier {
     _write(() => _d.setRequestStatus(id, status));
   }
 
-  Future<String> registerChild({
+  /// تسجيل ولي أمر مع أول طفل. يعيد null إذا بقي تأكيد البريد قبل الدخول.
+  /// قد يرمي [AppError].
+  Future<String?> registerChild({
+    String password = '',
     required String parent,
     required String relation,
     required String parentCountryKey,
@@ -556,7 +653,19 @@ class AppState extends ChangeNotifier {
     String city = '',
     String club = '',
   }) async {
-    final id = 'child_${DateTime.now().millisecondsSinceEpoch}';
+    final db = cloud;
+    var active = true;
+    if (db != null) {
+      active = await db.signUp(email, password, {
+        'role': AccountRole.parent.name,
+        'full_name': parent.trim(),
+        'phone': phone,
+        'country_key': parentCountryKey,
+        'relation': relation,
+      });
+      if (active) await _reload();
+    }
+    final id = _newId('child');
     final player = Player(
       id: id,
       firstName: firstName,
@@ -573,6 +682,14 @@ class AppState extends ChangeNotifier {
       relationKey: relation,
       verified: false,
     );
+    if (db != null) {
+      if (!active) {
+        await db.keepPendingChild(email, player);
+        return null;
+      }
+      if (!await _write(() => db.insertPlayer(player))) throw const AppError('auth_child_failed');
+      return id;
+    }
     players.add(player);
     parentName = parent.trim().split(' ').first;
     parentFullName = parent.trim();
@@ -600,8 +717,9 @@ class AppState extends ChangeNotifier {
     return id;
   }
 
-  /// إضافة موهبة من لوحة ولي الأمر (ولي الأمر مسجّل مسبقاً)
-  Future<String> addTalent({
+  /// إضافة موهبة من لوحة ولي الأمر (ولي الأمر مسجّل مسبقاً).
+  /// يعيد null إذا لم تُحفظ
+  Future<String?> addTalent({
     required String relationKey,
     required String firstName,
     required int age,
@@ -611,7 +729,7 @@ class AppState extends ChangeNotifier {
     String city = '',
     String club = '',
   }) async {
-    final id = 'child_${DateTime.now().millisecondsSinceEpoch}';
+    final id = _newId('child');
     final player = Player(
       id: id,
       firstName: firstName.trim(),
@@ -630,28 +748,31 @@ class AppState extends ChangeNotifier {
     );
     players.add(player);
     notifyListeners();
-    await _write(() => _d.insertPlayer(player));
-    return id;
+    return await _write(() => _d.insertPlayer(player)) ? id : null;
   }
 
   void updateChild(String id,
       {String? firstName, int? age, String? positionKey, String? relationKey}) {
     final p = playerById(id);
     if (p == null) return;
+    var relationChanged = false;
     if (relationKey != null && relationKey != p.relationKey) {
       // تغيّرت صلة القرابة: التحقق السابق لم يعد يثبتها
       p.relationKey = relationKey;
       p.verified = false;
       verifications.removeWhere(
           (v) => v.playerId == id && v.status == AppStatus.pending);
-      _write(() => _d.deletePendingVerification(id));
+      relationChanged = true;
     }
     if (firstName != null && firstName.trim().isNotEmpty)
       p.firstName = firstName.trim();
     if (age != null) p.age = age;
     if (positionKey != null) p.positionKey = positionKey;
     notifyListeners();
-    _write(() => _d.updatePlayer(p));
+    _write(() async {
+      if (relationChanged) await _d.deletePendingVerification(id);
+      await _d.updatePlayer(p);
+    });
   }
 
   /// حذف ملفات الفيديو من الجهاز. الفشل لا يوقف العملية الأساسية
@@ -666,7 +787,7 @@ class AppState extends ChangeNotifier {
   void deleteChild(String id) {
     for (final v in playerById(id)?.videos ?? const <PlayerVideo>[]) {
       final source = v.source;
-      if (source != null) _deleteFiles(() => deleteVideo(source));
+      if (source != null) _deleteFiles(() => cloud?.removeVideo(source) ?? deleteVideo(source));
     }
     players.removeWhere((p) => p.id == id);
     savedPlayers.remove(id);
@@ -675,6 +796,16 @@ class AppState extends ChangeNotifier {
     verifications.removeWhere((v) => v.playerId == id);
     notifyListeners();
     _write(() => _d.deletePlayer(id));
+  }
+
+  /// يحفظ ملف الفيديو: في مجلد السحابة الخاص، أو على الجهاز في الوضع المحلي
+  Future<String> storeVideo(XFile file) => cloud?.uploadVideo(file) ?? saveVideo(file);
+
+  /// مشغّل لمقطع محفوظ
+  Future<VideoPlayerController> openVideo(String source) async {
+    final db = cloud;
+    if (db == null) return openSaved(source);
+    return VideoPlayerController.networkUrl(await db.videoUrl(source));
   }
 
   Future<void> addPendingVideo(String playerId, String typeKey, String duration,
@@ -693,14 +824,41 @@ class AppState extends ChangeNotifier {
     );
     p.videos.add(video);
     notifyListeners();
-    await _write(() async => video.id = await _d.insertVideo(playerId, video));
+    final saved = await _write(() async => video.id = await _d.insertVideo(playerId, video));
+    if (!saved && cloud != null) {
+      if (source != null) await _deleteFiles(() => cloud!.removeVideo(source));
+      throw const AppError('auth_denied');
+    }
   }
 
   // ---------------- تسجيل الكشّاف ----------------
-  Future<void> submitScoutApplication(ScoutApplication a) async {
+  /// يعيد false إذا بقي تأكيد البريد قبل الدخول. قد يرمي [AppError].
+  Future<bool> submitScoutApplication(ScoutApplication a, {String password = ''}) async {
+    final db = cloud;
+    if (db != null) {
+      final active = await db.signUp(a.email, password, {
+        'role': AccountRole.scout.name,
+        'full_name': a.fullName,
+        'phone': a.phone,
+        'country_key': a.countryKey,
+        'application': {
+          'nationality': a.nationality,
+          'country_key': a.countryKey,
+          'city': a.city,
+          'scout_type': a.scoutType,
+          'org_name': a.orgName,
+          'experience': a.experience,
+          'regions': a.regions.join(','),
+          'website': a.website,
+        },
+      });
+      if (active) await _reload();
+      return active;
+    }
     applications.insert(0, a);
     notifyListeners();
     await _write(() async => a.id = await _d.insertApplication(a));
+    return true;
   }
 
   // ---------------- الإدارة ----------------

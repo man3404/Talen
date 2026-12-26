@@ -4,7 +4,6 @@ import 'package:video_player/video_player.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
-import '../data/video/video_store.dart';
 
 /// مشغّل فيديو بسيط: تشغيل/إيقاف وشريط تقدّم.
 /// أعطه key مختلفاً عند تغيير المقطع حتى يُفتح من جديد.
@@ -145,7 +144,7 @@ Future<void> showVideoDialog(BuildContext context, PlayerVideo video) {
                 ),
                 const SizedBox(height: 10),
                 if (source != null)
-                  VideoBox(open: () => openSaved(source), maxHeight: 460)
+                  VideoBox(open: () => ctx.app.openVideo(source), maxHeight: 460)
                 else
                   Text(ctx.t('video_preview_demo'),
                       textAlign: TextAlign.center, style: const TextStyle(color: AppColors.white70)),

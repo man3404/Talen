@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../core/l10n.dart';
 import '../core/theme.dart';
+import '../data/models.dart' show Lists;
 
 /// يحدّ عرض المحتوى على التابلت والويب
 class ResponsiveCenter extends StatelessWidget {
@@ -785,21 +786,15 @@ class RelationPicker extends StatelessWidget {
   final List<String>? relations;
 
   static IconData iconFor(String r) => switch (r) {
-        'rel_father' || 'rel_grandfather' => Icons.man_rounded,
-        'rel_mother' || 'rel_grandmother' => Icons.woman_rounded,
-        'rel_uncle_paternal' || 'rel_uncle_maternal' || 'rel_brother' => Icons.person_outline_rounded,
-        'rel_aunt_paternal' || 'rel_aunt_maternal' || 'rel_sister' => Icons.person_outline_rounded,
+        'rel_father' => Icons.man_rounded,
+        'rel_mother' => Icons.woman_rounded,
         'rel_guardian' => Icons.gavel_rounded,
         _ => Icons.more_horiz_rounded,
       };
 
   @override
   Widget build(BuildContext context) {
-    final list = relations ?? const [
-      'rel_father', 'rel_mother', 'rel_grandfather', 'rel_grandmother',
-      'rel_uncle_paternal', 'rel_aunt_paternal', 'rel_uncle_maternal', 'rel_aunt_maternal',
-      'rel_brother', 'rel_sister', 'rel_guardian', 'rel_other',
-    ];
+    final list = relations ?? Lists.relations;
     return Wrap(
       spacing: 8,
       runSpacing: 8,

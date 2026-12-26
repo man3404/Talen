@@ -468,9 +468,9 @@ const Map<String, List<String>> kStrings = {
   'no_requests': ["لا توجد طلبات حالياً.", "No requests right now.", "Aucune demande pour le moment."],
   'admin_panel': ["لوحة الإدارة", "Admin panel", "Administration"],
   'admin_sub': [
-    "راجع الفيديوهات وطلبات الكشافين. كل البيانات محفوظة في قاعدة SQLite محلية على هذا الجهاز.",
-    "Review videos and scout applications. All data is stored in a local SQLite database on this device.",
-    "Vérifiez vidéos et demandes. Toutes les données sont dans une base SQLite locale sur cet appareil."
+    "راجع الفيديوهات وطلبات الكشافين. مكان حفظ البيانات موضّح في بطاقة قاعدة البيانات.",
+    "Review videos and scout applications. The database card shows where the data is stored.",
+    "Vérifiez vidéos et demandes. La carte Base de données indique où les données sont enregistrées."
   ],
   'pending_videos': ["فيديوهات بانتظار المراجعة", "Videos awaiting review", "Vidéos en attente"],
   'no_pending_videos': ["لا توجد فيديوهات بانتظار المراجعة. ارفع فيديو من لوحة ولي الأمر.", "No videos waiting. Upload one from the parent dashboard.", "Aucune vidéo en attente. Téléversez-en une depuis l'espace parent."],

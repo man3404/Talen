@@ -1,0 +1,2 @@
+-- ملف قديم من النسخة التجريبية. لا تشغّله.
+-- استخدم: 1_remove_demo.sql ثم 2_schema.sql ثم 3_make_admin.sql

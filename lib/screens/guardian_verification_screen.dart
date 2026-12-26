@@ -249,7 +249,13 @@ class _GuardianVerificationScreenState extends State<GuardianVerificationScreen>
               footKey: 'foot_right',
               city: _city.text.trim(),
             );
-      child = app.playerById(id)!;
+      child = id == null ? null : app.playerById(id);
+      if (child == null) {
+        // رسالة الخطأ ظهرت من AppState
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      _childId = id;
     }
     final request = GuardianVerification(
       id: app.nextVerificationId(),
@@ -269,8 +275,12 @@ class _GuardianVerificationScreenState extends State<GuardianVerificationScreen>
       videoSeconds: _seconds,
       createdAt: DateTime.now().toIso8601String(),
     );
-    await app.submitVerification(request);
+    final saved = await app.submitVerification(request);
     if (!mounted) return;
+    if (!saved) {
+      setState(() => _saving = false);
+      return;
+    }
     setState(() {
       _saving = false;
       _sent = request;
@@ -355,7 +365,7 @@ class _GuardianVerificationScreenState extends State<GuardianVerificationScreen>
             icon: Icons.dashboard_outlined,
             onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.dashboard),
           ),
-          AppButton(
+          if (context.app.cloud == null) AppButton(
             label: context.t('view_in_admin'),
             style: BtnStyle.outline,
             icon: Icons.admin_panel_settings_outlined,

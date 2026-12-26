@@ -12,7 +12,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   google_fonts: ^6.2.1
-  # قاعدة بيانات SQLite محلية
+  # القاعدة السحابية
+  supabase_flutter: ^2.8.0
+  # قاعدة بيانات SQLite محلية (بديل عند تعذّر الاتصال)
   sqflite: '>=2.3.3 <3.0.0'                  # Android / iOS
   sqflite_common: '>=2.5.4 <3.0.0'
   sqflite_common_ffi: '>=2.3.3 <3.0.0'       # Windows / macOS / Linux

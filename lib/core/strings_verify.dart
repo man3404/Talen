@@ -47,7 +47,7 @@ const Map<String, List<String>> kStringsVerify = {
     "Masquez le numéro du document avant la photo. Seuls le nom et la photo sont nécessaires."
   ],
   'gv_doc_done': ["أُرفقت الوثيقة", "Document attached", "Document joint"],
-  'gv_proof_pick': ["إرفاق إثبات الوصاية أو موافقة أحد الوالدين", "Attach proof of guardianship or a parent's consent", "Joindre la preuve de tutelle ou l'accord d'un parent"],
+  'gv_proof_pick': ["إرفاق إثبات الوصاية", "Attach proof of guardianship", "Joindre la preuve de tutelle"],
   'gv_proof_done': ["أُرفق إثبات الوصاية", "Proof of guardianship attached", "Preuve de tutelle jointe"],
 
   // ---------- الخطوة 3 ----------

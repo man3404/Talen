@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/theme.dart';
+import 'data/db/cloud_database.dart';
 import 'screens/add_talent_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/admin_verification_screen.dart';
@@ -10,6 +11,7 @@ import 'screens/clubs_screen.dart';
 import 'screens/guardian_verification_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/legal_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/parent_dashboard_screen.dart';
 import 'screens/player_profile_screen.dart';
 import 'screens/player_registration_screen.dart';
@@ -18,6 +20,7 @@ import 'screens/scout_dashboard_screen.dart';
 import 'screens/scout_registration_screen.dart';
 import 'screens/user_policies_screen.dart';
 import 'screens/video_upload_screen.dart';
+import 'widgets/account_widgets.dart';
 
 class Routes {
   Routes._();
@@ -36,7 +39,11 @@ class Routes {
   static const addTalent = '/add-talent';
   static const verifyGuardian = '/verify-guardian';
   static const adminVerify = '/admin-verify';
+  static const login = '/login';
 }
+
+/// true في تطبيق الإدارة المستقل (main_admin.dart)
+bool isAdminApp = false;
 
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 bool _memoryNoticeShown = false;
@@ -51,7 +58,9 @@ class TalentScoutApp extends StatelessWidget {
           SnackBar(
             backgroundColor: const Color(0xFFB4232A),
             duration: const Duration(seconds: 8),
-            content: Text('خطأ في قاعدة البيانات: $e'),
+            content: Text(app.cloud != null && messengerKey.currentContext != null
+                ? errorText(messengerKey.currentContext!, e)
+                : 'خطأ في قاعدة البيانات: $e'),
           ),
         );
     if (!app.hasDatabase && !_memoryNoticeShown) {
@@ -68,7 +77,7 @@ class TalentScoutApp extends StatelessWidget {
     }
     return MaterialApp(
       scaffoldMessengerKey: messengerKey,
-      title: 'Talent Scout • موهبة',
+      title: isAdminApp ? 'إدارة موهبة' : 'Talent Scout • موهبة',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       locale: app.locale,
@@ -82,33 +91,52 @@ class TalentScoutApp extends StatelessWidget {
       onGenerateRoute: (settings) {
         final arg = settings.arguments;
         Widget page;
+        if (isAdminApp) {
+          // صفحتان فقط، وكل ما عداهما يعود إلى لوحة الإدارة
+          page = RoleGate(
+            roles: const {AccountRole.admin},
+            child: settings.name == Routes.adminVerify ? const AdminVerificationScreen() : const AdminScreen(),
+          );
+          return MaterialPageRoute(builder: (_) => page, settings: settings);
+        }
         switch (settings.name) {
           case Routes.registerPlayer:
-            page = const PlayerRegistrationScreen();
+            page = const GuestGate(child: PlayerRegistrationScreen());
           case Routes.registerScout:
-            page = const ScoutRegistrationScreen();
+            page = const GuestGate(child: ScoutRegistrationScreen());
           case Routes.profile:
-            page = PlayerProfileScreen(playerId: arg is String ? arg : 'youssef');
+            page = RoleGate(
+              roles: const {AccountRole.parent, AccountRole.scout, AccountRole.admin},
+              child: PlayerProfileScreen(playerId: arg is String ? arg : 'youssef'),
+            );
           case Routes.upload:
-            page = VideoUploadScreen(playerId: arg is String ? arg : 'youssef');
+            page = RoleGate(
+              roles: const {AccountRole.parent},
+              child: VideoUploadScreen(playerId: arg is String ? arg : 'youssef'),
+            );
           case Routes.dashboard:
-            page = const ParentDashboardScreen();
+            page = const RoleGate(roles: {AccountRole.parent}, child: ParentDashboardScreen());
           case Routes.admin:
-            page = const AdminScreen();
+            page = const RoleGate(roles: {AccountRole.admin}, child: AdminScreen());
           case Routes.register:
             page = const RegisterGatewayScreen();
           case Routes.scoutDashboard:
-            page = const ScoutDashboardScreen();
+            page = const RoleGate(roles: {AccountRole.scout}, child: ScoutDashboardScreen());
           case Routes.clubs:
             page = const ClubsScreen();
           case Routes.legal:
             page = LegalScreen(initialDoc: arg is int ? arg : null);
           case Routes.addTalent:
-            page = const AddTalentScreen();
+            page = const RoleGate(roles: {AccountRole.parent}, child: AddTalentScreen());
           case Routes.verifyGuardian:
-            page = GuardianVerificationScreen(childId: arg is String ? arg : null);
+            page = RoleGate(
+              roles: const {AccountRole.parent},
+              child: GuardianVerificationScreen(childId: arg is String ? arg : null),
+            );
           case Routes.adminVerify:
-            page = const AdminVerificationScreen();
+            page = const RoleGate(roles: {AccountRole.admin}, child: AdminVerificationScreen());
+          case Routes.login:
+            page = const LoginScreen();
           case Routes.userPolicies:
             page = UserPoliciesScreen(initialTab: arg is int ? arg : 0);
           default:

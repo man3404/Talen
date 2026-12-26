@@ -5,18 +5,20 @@ import 'core/app_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _Boot());
+  runApp(const Boot(child: TalentScoutApp()));
 }
 
-/// يفتح قاعدة البيانات SQLite ثم يشغّل التطبيق
-class _Boot extends StatefulWidget {
-  const _Boot();
+/// يفتح قاعدة البيانات ثم يشغّل التطبيق (الأساسي، أو تطبيق الإدارة من main_admin.dart)
+class Boot extends StatefulWidget {
+  const Boot({super.key, required this.child});
+
+  final Widget child;
 
   @override
-  State<_Boot> createState() => _BootState();
+  State<Boot> createState() => _BootState();
 }
 
-class _BootState extends State<_Boot> {
+class _BootState extends State<Boot> {
   late Future<AppState> _future = AppState.load();
 
   @override
@@ -25,7 +27,7 @@ class _BootState extends State<_Boot> {
       future: _future,
       builder: (context, snap) {
         if (snap.hasData) {
-          return AppScope(state: snap.data!, child: const TalentScoutApp());
+          return AppScope(state: snap.data!, child: widget.child);
         }
         return MaterialApp(
           debugShowCheckedModeBanner: false,

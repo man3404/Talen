@@ -1,31 +1,22 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common/sqlite_api.dart';
 
 import '../models.dart';
 import '../seed.dart';
+import 'data_store.dart';
 import 'db_factory.dart';
 
-/// كل البيانات المحمّلة من قاعدة البيانات دفعة واحدة
-typedef LoadedData = ({
-  List<Player> players,
-  List<ScoutRequest> requests,
-  List<AppNotice> notices,
-  Set<String> saved,
-  Set<String> contacted,
-  List<ScoutApplication> applications,
-  Map<String, String> settings,
-  List<GuardianVerification> verifications,
-  List<VerifyAudit> verifyAudits,
-});
+export 'data_store.dart';
 
 /// قاعدة بيانات SQLite محلية (talent_scout.db)
-class AppDatabase {
+class AppDatabase implements DataStore {
   AppDatabase._(this.db);
 
   final Database db;
+
+  @override
+  String get name => 'SQLite';
 
   static const fileName = 'talent_scout.db';
   static const _version = 4;
@@ -210,22 +201,22 @@ class AppDatabase {
   }
 
   static Future<void> _seed(DatabaseExecutor db) async {
-    final now = _now();
+    final now = DbRows.now();
     for (final pl in Seed.players()) {
-      await db.insert('players', _playerToRow(pl, now));
+      await db.insert('players', DbRows.playerToRow(pl, now));
       for (final v in pl.videos) {
-        await db.insert('videos', _videoToRow(pl.id, v, now));
+        await db.insert('videos', DbRows.videoToRow(pl.id, v, now));
       }
     }
     // تُعرض الطلبات والتنبيهات بالأحدث أولاً (rowid تنازلي) لذا نكتبها معكوسة
     for (final r in Seed.requests().reversed) {
-      await db.insert('scout_requests', _requestToRow(r));
+      await db.insert('scout_requests', DbRows.requestToRow(r));
     }
     for (final n in Seed.notices().reversed) {
-      await db.insert('notices', _noticeToRow(n, now));
+      await db.insert('notices', DbRows.noticeToRow(n, now));
     }
     for (final a in Seed.applications()) {
-      await db.insert('scout_applications', _applicationToRow(a));
+      await db.insert('scout_applications', DbRows.applicationToRow(a));
     }
     await _seedVerifications(db);
   }
@@ -240,6 +231,7 @@ class AppDatabase {
   }
 
   /// يحذف كل البيانات ويعيد البيانات التجريبية الأصلية
+  @override
   Future<void> resetDemo() async {
     await db.transaction((txn) async {
       for (final t in tables) {
@@ -251,6 +243,7 @@ class AppDatabase {
   }
 
   /// عدد السجلات في كل جدول (لوحة الإدارة)
+  @override
   Future<Map<String, int>> tableCounts() async {
     final result = <String, int>{};
     for (final t in tables) {
@@ -263,21 +256,22 @@ class AppDatabase {
   // ======================================================================
   // القراءة
   // ======================================================================
+  @override
   Future<LoadedData> loadAll() async {
     final playerRows = await db.query('players', orderBy: 'rowid');
     final videoRows = await db.query('videos', orderBy: 'id');
 
     final videosByPlayer = <String, List<PlayerVideo>>{};
     for (final r in videoRows) {
-      videosByPlayer.putIfAbsent(r['player_id'] as String, () => []).add(_videoFromRow(r));
+      videosByPlayer.putIfAbsent(r['player_id'] as String, () => []).add(DbRows.videoFromRow(r));
     }
-    final players = [for (final r in playerRows) _playerFromRow(r, videosByPlayer[r['id']] ?? [])];
+    final players = [for (final r in playerRows) DbRows.playerFromRow(r, videosByPlayer[r['id']] ?? [])];
 
-    final requests = [for (final r in await db.query('scout_requests', orderBy: 'rowid DESC')) _requestFromRow(r)];
-    final notices = [for (final r in await db.query('notices', orderBy: 'id DESC')) _noticeFromRow(r)];
+    final requests = [for (final r in await db.query('scout_requests', orderBy: 'rowid DESC')) DbRows.requestFromRow(r)];
+    final notices = [for (final r in await db.query('notices', orderBy: 'id DESC')) DbRows.noticeFromRow(r)];
     final saved = {for (final r in await db.query('saved_players')) r['player_id'] as String};
     final contacted = {for (final r in await db.query('contact_requests')) r['player_id'] as String};
-    final applications = [for (final r in await db.query('scout_applications', orderBy: 'id DESC')) _applicationFromRow(r)];
+    final applications = [for (final r in await db.query('scout_applications', orderBy: 'id DESC')) DbRows.applicationFromRow(r)];
     final settings = {for (final r in await db.query('settings')) (r['key'] as String): (r['value'] as String?) ?? ''};
 
     final verifications = [
@@ -303,14 +297,18 @@ class AppDatabase {
   // ======================================================================
   // الكتابة
   // ======================================================================
+  @override
   Future<void> setSetting(String key, String value) =>
       db.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<void> insertPlayer(Player pl) => db.insert('players', _playerToRow(pl, _now()));
+  @override
+  Future<void> insertPlayer(Player pl) => db.insert('players', DbRows.playerToRow(pl, DbRows.now()));
 
+  @override
   Future<void> updatePlayer(Player pl) =>
-      db.update('players', {'first_name': pl.firstName, 'age': pl.age, 'position_key': pl.positionKey, 'relation_key': pl.relationKey, 'verified': pl.verified ? 1 : 0}, where: 'id = ?', whereArgs: [pl.id]);
+      db.update('players', DbRows.playerChanges(pl), where: 'id = ?', whereArgs: [pl.id]);
 
+  @override
   Future<void> deletePlayer(String id) async {
     await db.transaction((txn) async {
       await txn.delete('videos', where: 'player_id = ?', whereArgs: [id]);
@@ -322,41 +320,53 @@ class AppDatabase {
     });
   }
 
-  Future<int> insertVideo(String playerId, PlayerVideo v) => db.insert('videos', _videoToRow(playerId, v, _now()));
+  @override
+  Future<int> insertVideo(String playerId, PlayerVideo v) => db.insert('videos', DbRows.videoToRow(playerId, v, DbRows.now()));
 
+  @override
   Future<void> setVideoStatus(int id, VideoStatus status) =>
       db.update('videos', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
 
+  @override
   Future<void> setSaved(String playerId, bool saved) async {
     if (saved) {
-      await db.insert('saved_players', {'player_id': playerId, 'created_at': _now()}, conflictAlgorithm: ConflictAlgorithm.replace);
+      await db.insert('saved_players', {'player_id': playerId, 'created_at': DbRows.now()}, conflictAlgorithm: ConflictAlgorithm.replace);
     } else {
       await db.delete('saved_players', where: 'player_id = ?', whereArgs: [playerId]);
     }
   }
 
+  @override
   Future<void> insertContactRequest(String playerId) =>
-      db.insert('contact_requests', {'player_id': playerId, 'created_at': _now()}, conflictAlgorithm: ConflictAlgorithm.replace);
+      db.insert('contact_requests', {'player_id': playerId, 'created_at': DbRows.now()}, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<void> insertScoutRequest(ScoutRequest r) => db.insert('scout_requests', _requestToRow(r));
+  @override
+  Future<void> insertScoutRequest(ScoutRequest r) => db.insert('scout_requests', DbRows.requestToRow(r));
 
+  @override
   Future<void> setRequestStatus(String id, RequestStatus status) =>
       db.update('scout_requests', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
 
-  Future<int> insertNotice(AppNotice n) => db.insert('notices', _noticeToRow(n, _now()));
+  @override
+  Future<int> insertNotice(AppNotice n) => db.insert('notices', DbRows.noticeToRow(n, DbRows.now()));
 
-  Future<int> insertApplication(ScoutApplication a) => db.insert('scout_applications', _applicationToRow(a));
+  @override
+  Future<int> insertApplication(ScoutApplication a) => db.insert('scout_applications', DbRows.applicationToRow(a));
 
+  @override
   Future<void> setApplicationStatus(int id, AppStatus status) =>
       db.update('scout_applications', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
 
   // ---------------- تحقق ولي الأمر ----------------
+  @override
   Future<void> insertVerification(GuardianVerification v) => db.insert('verification_requests', v.toMap());
 
+  @override
   Future<void> deletePendingVerification(String playerId) =>
       db.delete('verification_requests', where: 'player_id = ? AND status = ?', whereArgs: [playerId, AppStatus.pending.name]);
 
   /// يحفظ القرار وسطر التدقيق وحالة ملف الطفل معاً
+  @override
   Future<void> saveVerificationReview(GuardianVerification v, VerifyAudit audit) => db.transaction((txn) async {
         await txn.update('verification_requests', v.toMap(), where: 'id = ?', whereArgs: [v.id]);
         await txn.insert('verification_audit', audit.toMap());
@@ -365,6 +375,7 @@ class AppDatabase {
         }
       });
 
+  @override
   Future<void> insertParentAccount({
     required String fullName,
     required String relation,
@@ -382,162 +393,6 @@ class AppDatabase {
         'phone': phone,
         'email': email,
         'child_id': childId,
-        'created_at': _now(),
+        'created_at': DbRows.now(),
       });
-
-  // ======================================================================
-  // التحويل بين الصفوف والنماذج
-  // ======================================================================
-  static String _now() => DateTime.now().toIso8601String();
-
-  static Map<String, Object?> _playerToRow(Player pl, String createdAt) => {
-        'id': pl.id,
-        'first_name': pl.firstName,
-        'age': pl.age,
-        'position_key': pl.positionKey,
-        'secondary_position_key': pl.secondaryPositionKey,
-        'city_key': pl.cityKey,
-        'country_key': pl.countryKey,
-        'foot_key': pl.footKey,
-        'jersey': pl.jersey,
-        'height_cm': pl.heightCm,
-        'weight_kg': pl.weightKg,
-        'club_key': pl.clubKey,
-        'years_playing': pl.yearsPlaying,
-        'vision': pl.vision,
-        'pass': pl.pass,
-        'dribble': pl.dribble,
-        'color': pl.colorValue,
-        'is_child': pl.isChild ? 1 : 0,
-        'featured': pl.featured ? 1 : 0,
-        'relation_key': pl.relationKey,
-        'verified': pl.verified ? 1 : 0,
-        'created_at': createdAt,
-      };
-
-  static int _int(Object? v, int fallback) => (v as num?)?.toInt() ?? fallback;
-
-  static Player _playerFromRow(Map<String, Object?> r, List<PlayerVideo> videos) => Player(
-        id: r['id'] as String,
-        firstName: r['first_name'] as String,
-        age: _int(r['age'], 12),
-        positionKey: r['position_key'] as String,
-        secondaryPositionKey: (r['secondary_position_key'] as String?) ?? 'pos_am',
-        cityKey: (r['city_key'] as String?) ?? 'city_unknown',
-        countryKey: (r['country_key'] as String?) ?? 'c_other',
-        footKey: (r['foot_key'] as String?) ?? 'foot_right',
-        jersey: _int(r['jersey'], 8),
-        heightCm: _int(r['height_cm'], 160),
-        weightKg: _int(r['weight_kg'], 48),
-        clubKey: (r['club_key'] as String?) ?? 'no_club',
-        yearsPlaying: _int(r['years_playing'], 1),
-        vision: _int(r['vision'], 85),
-        pass: _int(r['pass'], 85),
-        dribble: _int(r['dribble'], 85),
-        colorValue: _int(r['color'], 0xFF13563D),
-        isChild: _int(r['is_child'], 0) == 1,
-        featured: _int(r['featured'], 0) == 1,
-        relationKey: (r['relation_key'] as String?) ?? 'rel_father',
-        verified: _int(r['verified'], 1) == 1,
-        videos: videos,
-      );
-
-  static Map<String, Object?> _videoToRow(String playerId, PlayerVideo v, String createdAt) => {
-        'player_id': playerId,
-        'title_key': v.titleKey,
-        'custom_title': v.customTitle,
-        'duration': v.duration,
-        'status': v.status.name,
-        'highlight': v.highlight ? 1 : 0,
-        'description': v.description,
-        'source': v.source,
-        'created_at': createdAt,
-      };
-
-  static PlayerVideo _videoFromRow(Map<String, Object?> r) => PlayerVideo(
-        id: _int(r['id'], 0),
-        titleKey: r['title_key'] as String,
-        customTitle: r['custom_title'] as String?,
-        duration: (r['duration'] as String?) ?? '00:00',
-        status: VideoStatus.values.asNameMap()[r['status']] ?? VideoStatus.pending,
-        highlight: _int(r['highlight'], 0) == 1,
-        description: r['description'] as String?,
-        source: r['source'] as String?,
-      );
-
-  static Map<String, Object?> _requestToRow(ScoutRequest r) => {
-        'id': r.id,
-        'player_id': r.playerId,
-        'name': r.name,
-        'type_key': r.typeKey,
-        'country_key': r.countryKey,
-        'date': r.date,
-        'status': r.status.name,
-      };
-
-  static ScoutRequest _requestFromRow(Map<String, Object?> r) => ScoutRequest(
-        id: r['id'] as String,
-        playerId: r['player_id'] as String?,
-        name: r['name'] as String,
-        typeKey: (r['type_key'] as String?) ?? 'scout_independent',
-        countryKey: (r['country_key'] as String?) ?? 'c_other',
-        date: (r['date'] as String?) ?? '',
-        status: RequestStatus.values.asNameMap()[r['status']] ?? RequestStatus.fresh,
-      );
-
-  static Map<String, Object?> _noticeToRow(AppNotice n, String createdAt) => {
-        'type': n.type.name,
-        'title_key': n.titleKey,
-        'body_key': n.bodyKey,
-        'args': jsonEncode(n.args),
-        'created_at': createdAt,
-      };
-
-  static AppNotice _noticeFromRow(Map<String, Object?> r) {
-    final raw = r['args'] as String?;
-    final decoded = raw == null || raw.isEmpty ? const <String, dynamic>{} : jsonDecode(raw) as Map<String, dynamic>;
-    return AppNotice(
-      id: _int(r['id'], 0),
-      type: NoticeType.values.asNameMap()[r['type']] ?? NoticeType.scoutRequest,
-      titleKey: r['title_key'] as String,
-      bodyKey: r['body_key'] as String,
-      args: decoded.map((k, v) => MapEntry(k, '$v')),
-    );
-  }
-
-  static Map<String, Object?> _applicationToRow(ScoutApplication a) => {
-        'full_name': a.fullName,
-        'nationality': a.nationality,
-        'country_key': a.countryKey,
-        'city': a.city,
-        'phone': a.phone,
-        'email': a.email,
-        'scout_type': a.scoutType,
-        'org_name': a.orgName,
-        'experience': a.experience,
-        'regions': a.regions.join(','),
-        'website': a.website,
-        'status': a.status.name,
-        'created_at': a.createdAt,
-      };
-
-  static ScoutApplication _applicationFromRow(Map<String, Object?> r) {
-    final regions = (r['regions'] as String?) ?? '';
-    return ScoutApplication(
-      id: _int(r['id'], 0),
-      fullName: r['full_name'] as String,
-      nationality: (r['nationality'] as String?) ?? '',
-      countryKey: (r['country_key'] as String?) ?? 'c_other',
-      city: (r['city'] as String?) ?? '',
-      phone: (r['phone'] as String?) ?? '',
-      email: (r['email'] as String?) ?? '',
-      scoutType: (r['scout_type'] as String?) ?? 'scout_independent',
-      orgName: (r['org_name'] as String?) ?? '',
-      experience: _int(r['experience'], 0),
-      regions: regions.isEmpty ? const [] : regions.split(','),
-      website: (r['website'] as String?) ?? '',
-      status: AppStatus.values.asNameMap()[r['status']] ?? AppStatus.pending,
-      createdAt: (r['created_at'] as String?) ?? '',
-    );
-  }
 }

@@ -592,7 +592,7 @@ class _InterestSectionState extends State<_InterestSection> {
     setState(() => _tried = true);
     if (!_valid) return;
     setState(() => _busy = true);
-    await context.app.submitClubInterest(ClubInterest(
+    final saved = await context.app.submitClubInterest(ClubInterest(
       clubName: _club.text.trim(),
       country: _country.text.trim(),
       contactName: _contact.text.trim(),
@@ -603,7 +603,7 @@ class _InterestSectionState extends State<_InterestSection> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _sent = true;
+      _sent = saved;
     });
   }
 

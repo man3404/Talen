@@ -4,6 +4,7 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 
 /// بوابة الكشّافين — تسجيل الكشّاف في 3 خطوات (Meta AI)
@@ -17,6 +18,8 @@ class ScoutRegistrationScreen extends StatefulWidget {
 class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
   int _step = 0;
   bool _submitted = false;
+  bool _saving = false;
+  bool _confirmEmail = false;
 
   // 1) البيانات الشخصية
   final _name = TextEditingController();
@@ -129,14 +132,13 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
                                 label: _step == 2 ? context.t('send_for_review') : context.t('next'),
                                 icon: _step == 2 ? Icons.send_rounded : (context.isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded),
                                 iconAfter: true,
-                                onPressed: !_canNext
+                                onPressed: !_canNext || _saving
                                     ? null
                                     : () {
                                         if (_step < 2) {
                                           setState(() => _step++);
                                         } else {
                                           _submit();
-                                          setState(() => _submitted = true);
                                         }
                                       },
                               ),
@@ -148,7 +150,7 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                Text(context.t('sreg_demo'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.white70, fontSize: 12)),
+                if (context.app.cloud == null) Text(context.t('sreg_demo'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.white70, fontSize: 12)),
                 const SizedBox(height: 30),
               ],
             ),
@@ -158,8 +160,10 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
     );
   }
 
-  void _submit() {
-    context.app.submitScoutApplication(ScoutApplication(
+  Future<void> _submit() async {
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final application = ScoutApplication(
       fullName: _name.text.trim(),
       nationality: _nationality.text.trim(),
       countryKey: _country!,
@@ -172,10 +176,38 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
       regions: _regions.toList(),
       website: _website.text.trim(),
       createdAt: DateTime.now().toIso8601String().substring(0, 10),
-    ));
+    );
+    try {
+      final active = await context.app.submitScoutApplication(application, password: _password.text);
+      if (!mounted) return;
+      setState(() {
+        _submitted = true;
+        _confirmEmail = !active;
+      });
+    } catch (e) {
+      debugPrint('Scout sign up failed: $e');
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(errorText(context, e))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Widget _success() {
+    if (_confirmEmail) {
+      return SuccessPanel(
+        icon: Icons.mark_email_unread_outlined,
+        title: context.t('confirm_t'),
+        body: context.t('confirm_scout_b', {'email': _email.text.trim()}),
+        actions: [
+          AppButton(
+            label: context.t('login'),
+            icon: Icons.login_rounded,
+            onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.login),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         SuccessPanel(
@@ -202,7 +234,7 @@ class _ScoutRegistrationScreenState extends State<ScoutRegistrationScreen> {
               icon: Icons.dashboard_outlined,
               onPressed: () => Navigator.of(context).pushNamed(Routes.scoutDashboard),
             ),
-            AppButton(
+            if (context.app.cloud == null) AppButton(
               label: context.t('view_in_admin'),
               style: BtnStyle.gold,
               icon: Icons.admin_panel_settings_outlined,

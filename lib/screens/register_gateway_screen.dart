@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 
 /// بوابة التسجيل الموحّدة: اختيار نوع الحساب (ولي أمر / كشّاف) — Meta AI45
@@ -100,6 +101,7 @@ class RegisterGatewayScreen extends StatelessWidget {
                           child: FittedBox(fit: BoxFit.scaleDown, child: LangSwitcher(onDark: false, showIcon: false)),
                         ),
                       ),
+                      const AccountButton(onDark: false),
                     ],
                   ),
                 ),

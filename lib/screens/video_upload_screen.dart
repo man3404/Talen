@@ -5,7 +5,9 @@ import 'package:video_player/video_player.dart';
 import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
-import '../data/video/video_store.dart';
+import '../data/db/cloud_database.dart' show AppError;
+import '../data/video/video_store.dart' show openPicked;
+import '../widgets/account_widgets.dart' show errorText;
 import '../widgets/common.dart';
 import '../widgets/verify_widgets.dart' show clockText;
 import '../widgets/video_box.dart';
@@ -116,12 +118,13 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final failed = context.t('vu_save_failed');
     try {
-      final source = await saveVideo(f.file);
+      final source = await app.storeVideo(f.file);
       await app.addPendingVideo(widget.playerId, _type, clockText(f.seconds), description: _desc.text, source: source);
       if (mounted) setState(() => _submitted = true);
     } catch (e, st) {
       debugPrint('Save video failed: $e\n$st');
-      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(failed)));
+      final text = e is AppError && mounted ? errorText(context, e) : failed;
+      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(text)));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -532,7 +535,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
           const SizedBox(height: 14),
           DemoNotice(context.t('upload_submitted_note', {'name': name}), icon: Icons.info_outline_rounded),
           const SizedBox(height: 14),
-          AppButton(
+          if (context.app.cloud == null) AppButton(
             label: context.t('view_in_admin'),
             style: BtnStyle.gold,
             icon: Icons.admin_panel_settings_outlined,

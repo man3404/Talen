@@ -235,7 +235,7 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(context.t('av_reviewer'), style: const TextStyle(color: AppColors.white70, fontSize: 11.5)),
-                  Text(context.t('av_reviewer_name'),
+                  Text(context.app.account?.shortName ?? context.t('av_reviewer_name'),
                       style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
                   Text(context.t('av_on_duty'), style: const TextStyle(color: AppColors.goldLight, fontSize: 11.5)),
                 ],
@@ -245,7 +245,10 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen> {
         ),
       );
 
-  Widget _resetButton() => AppButton(
+  /// للوضع المحلي التجريبي فقط
+  Widget _resetButton() => context.app.cloud != null
+      ? const SizedBox.shrink()
+      : AppButton(
         label: context.t('reset_demo'),
         style: BtnStyle.outlineLight,
         icon: Icons.restart_alt_rounded,

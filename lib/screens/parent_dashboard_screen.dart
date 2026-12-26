@@ -4,6 +4,7 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 import 'add_talent_screen.dart';
 
@@ -63,7 +64,11 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       title: context.t('alerts'),
       open: _open['alerts']!,
       onToggle: () => setState(() => _open['alerts'] = !_open['alerts']!),
-      children: [for (final n in app.notices) _NoticeCard(notice: n)],
+      children: [
+        if (app.notices.isEmpty)
+          AppCard(child: Text(context.t('no_alerts'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
+        for (final n in app.notices) _NoticeCard(notice: n),
+      ],
     );
 
     final safety = _Section(
@@ -138,6 +143,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                     Text(context.t('parent_dashboard'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Spacer(),
                     const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: LangSwitcher(onDark: false))),
+                    const AccountButton(onDark: false),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -155,8 +161,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                       Text(context.t('parent_account'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
                       Text(context.t('hello_name', {'name': name}), style: AppTheme.display(30, color: AppColors.white, weight: FontWeight.w900)),
                       const SizedBox(height: 10),
-                      DemoNotice(context.t('dashboard_demo_note'), onDark: true),
-                      const SizedBox(height: 14),
+                      if (app.cloud == null) ...[
+                        DemoNotice(context.t('dashboard_demo_note'), onDark: true),
+                        const SizedBox(height: 14),
+                      ],
                       Row(
                         children: [
                           _StatBox(value: '${app.children.length}', label: context.t('my_children')),

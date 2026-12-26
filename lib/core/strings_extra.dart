@@ -359,16 +359,14 @@ const Map<String, List<String>> kStringsExtra = {
   ],
   'at_relation_q': ["ما علاقتك بالموهبة؟", "What is your relationship to the talent?", "Quel est votre lien avec le talent ?"],
   'at_relation_sub': [
-    "أب، أم، جد، عم، خال… اختر صلة القرابة الصحيحة.",
-    "Father, mother, grandfather, uncle… choose the correct relationship.",
-    "Père, mère, grand-père, oncle… choisissez le bon lien."
+    "التسجيل متاح للأب أو الأم أو الوصي القانوني فقط.",
+    "Only the father, mother or legal guardian can register.",
+    "Inscription réservée au père, à la mère ou au tuteur légal."
   ],
-  'at_other_relation': ["حدّد صلة القرابة", "Specify the relationship", "Précisez le lien"],
-  'at_other_hint': ["مثال: ابن العم، زوج الأم…", "e.g. cousin, stepfather…", "ex. : cousin, beau-père…"],
   'at_proof_note': [
-    "لغير الأب والأم: يُطلب إثبات وصاية أو موافقة مكتوبة من الأب أو الأم قبل نشر الملف.",
-    "For anyone other than the father or mother: proof of guardianship or written consent from a parent is required before the profile is published.",
-    "Hors père et mère : une preuve de tutelle ou l'accord écrit d'un parent est requis avant la publication du profil."
+    "للوصي القانوني: يُطلب إثبات الوصاية قبل نشر الملف.",
+    "For a legal guardian: proof of guardianship is required before the profile is published.",
+    "Pour le tuteur légal : une preuve de tutelle est requise avant la publication du profil."
   ],
   'at_talent_info': ["بيانات الموهبة", "Talent details", "Informations du talent"],
   'at_consent_guardian': [

@@ -7,7 +7,7 @@ import '../data/models.dart';
 import '../widgets/common.dart';
 
 /// إضافة موهبة من لوحة ولي الأمر:
-/// صلة القرابة بالموهبة (أب، أم، جد، عم، خال…) + بيانات الموهبة + الإقرار
+/// صلة القرابة بالموهبة (أب، أم، وصي قانوني) + بيانات الموهبة + الإقرار
 class AddTalentScreen extends StatefulWidget {
   const AddTalentScreen({super.key});
 
@@ -17,7 +17,6 @@ class AddTalentScreen extends StatefulWidget {
 
 class _AddTalentScreenState extends State<AddTalentScreen> {
   String? _relation;
-  final _otherRelation = TextEditingController();
   final _firstName = TextEditingController();
   int? _age;
   String? _position;
@@ -31,24 +30,19 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
   @override
   void initState() {
     super.initState();
-    for (final c in [_firstName, _otherRelation]) {
-      c.addListener(() => setState(() {}));
-    }
+    _firstName.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    for (final c in [_otherRelation, _firstName, _city, _club]) {
+    for (final c in [_firstName, _city, _club]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  bool get _relationValid =>
-      _relation != null && (_relation != 'rel_other' || _otherRelation.text.trim().length >= 2);
-
   bool get _valid =>
-      _relationValid &&
+      _relation != null &&
       _firstName.text.trim().length >= 2 &&
       _age != null &&
       _position != null &&
@@ -64,10 +58,8 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final name = _firstName.text.trim();
-    // "أخرى": نحفظ النص الذي كتبه ولي الأمر (يُعرض كما هو)
-    final relation = _relation == 'rel_other' ? _otherRelation.text.trim() : _relation!;
-    await app.addTalent(
-      relationKey: relation,
+    final id = await app.addTalent(
+      relationKey: _relation!,
       firstName: name,
       age: _age!,
       positionKey: _position!,
@@ -77,6 +69,10 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
       club: _club.text,
     );
     if (!mounted) return;
+    if (id == null) {
+      setState(() => _saving = false);
+      return;
+    }
     messenger.showSnackBar(SnackBar(content: Text(context.t('at_added', {'name': name}))));
     nav.pop();
   }
@@ -112,10 +108,6 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
     final relationCard = card(Icons.family_restroom_rounded, context.t('at_relation_q'), context.t('at_relation_sub'), [
       const SizedBox(height: 14),
       RelationPicker(value: _relation, onChanged: (r) => setState(() => _relation = r)),
-      if (_relation == 'rel_other') ...[
-        FieldLabel(context.t('at_other_relation'), required: true),
-        TextField(controller: _otherRelation, decoration: InputDecoration(hintText: context.t('at_other_hint'))),
-      ],
       if (_relation != null && !Lists.isParentRelation(_relation!))
         Padding(
           padding: const EdgeInsets.only(top: 12),

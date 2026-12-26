@@ -33,8 +33,10 @@ class PlayerProfileScreen extends StatelessWidget {
       _Videos(player: p),
     ];
     final side = [
-      _ScoutActions(player: p),
-      const SizedBox(height: 16),
+      if (app.cloud == null || app.account?.scoutApproved == true) ...[
+        _ScoutActions(player: p),
+        const SizedBox(height: 16),
+      ],
       const _SafetyCard(),
       const SizedBox(height: 16),
       _Similar(player: p),
@@ -52,8 +54,10 @@ class PlayerProfileScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 DarkHeader(title: context.t('player_profile'), subtitle: context.t('platform_demo'), letter: 'S'),
                 const SizedBox(height: 16),
-                DemoNotice(context.t('profile_demo_note'), onDark: true),
-                const SizedBox(height: 16),
+                if (app.cloud == null) ...[
+                  DemoNotice(context.t('profile_demo_note'), onDark: true),
+                  const SizedBox(height: 16),
+                ],
                 if (wide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
+import '../data/db/cloud_database.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/player_card.dart';
 
@@ -36,6 +38,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 900;
+    // البحث للكشّاف المعتمد فقط، والبطاقة والأرقام التجريبية للوضع المحلي
+    final app = context.app;
+    final demo = app.cloud == null;
+    final canSearch = demo || app.account?.scoutApproved == true;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -80,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: const TextStyle(color: AppColors.white70, fontSize: 11.5),
                       ),
                       const SizedBox(height: 28),
-                      if (wide)
+                      if (wide && demo)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -91,8 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         )
                       else ...[
                         _Hero(onSearch: () => _scrollTo(_searchKey)),
-                        const SizedBox(height: 24),
-                        const _DemoProfileCard(),
+                        if (demo) ...const [SizedBox(height: 24), _DemoProfileCard()],
                       ],
                       const SizedBox(height: 28),
                     ],
@@ -110,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: const EdgeInsets.only(top: 20),
-                child: ResponsiveCenter(maxWidth: 1180, child: _SearchCard(key: _searchKey)),
+                child: ResponsiveCenter(maxWidth: 1180, child: canSearch ? _SearchCard(key: _searchKey) : const SizedBox.shrink()),
               ),
             ),
 
@@ -119,8 +124,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ResponsiveCenter(maxWidth: 1180, child: _HowItWorks(key: _howKey, wide: wide)),
 
             // ---------- لاعبون مميزون ----------
-            const SizedBox(height: 44),
-            ResponsiveCenter(maxWidth: 1180, child: _Featured(key: _playersKey)),
+            if (app.featured.isNotEmpty) ...[
+              const SizedBox(height: 44),
+              ResponsiveCenter(maxWidth: 1180, child: _Featured(key: _playersKey)),
+            ],
 
             // ---------- الأمان ----------
             const SizedBox(height: 44),
@@ -132,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // ---------- أرقام ----------
             const SizedBox(height: 44),
-            const _Stats(),
+            if (demo) const _Stats(),
 
             // ---------- التذييل ----------
             _Footer(onSection: _scrollTo, keys: (players: _playersKey, how: _howKey, safety: _safetyKey, scouts: _scoutsKey)),
@@ -156,6 +163,11 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // في الوضع السحابي تظهر لكل حساب صفحاته فقط
+    final app = context.app;
+    final local = app.cloud == null;
+    final role = app.account?.role;
+    final guest = !local && role == null;
     final brand = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -179,6 +191,7 @@ class _TopBar extends StatelessWidget {
             children: [
               brand,
               const Spacer(),
+              const AccountButton(),
               IconButton(
                 onPressed: onMenu,
                 icon: const Icon(Icons.menu_rounded, color: AppColors.white),
@@ -191,13 +204,14 @@ class _TopBar extends StatelessWidget {
             children: [
               const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: LangSwitcher(showIcon: false))),
               const SizedBox(width: 8),
-              AppButton(
-                label: context.t('register_free'),
-                style: BtnStyle.gold,
-                expand: false,
-                height: 40,
-                onPressed: () => Navigator.of(context).pushNamed(Routes.register),
-              ),
+              if (local || guest)
+                AppButton(
+                  label: context.t('register_free'),
+                  style: BtnStyle.gold,
+                  expand: false,
+                  height: 40,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.register),
+                ),
             ],
           ),
         ],
@@ -222,11 +236,11 @@ class _TopBar extends StatelessWidget {
                 link('nav_how', keys.how),
                 link('nav_safety', keys.safety),
                 link('nav_scouts', keys.scouts),
-                TextButton(
+                if (local || role == AccountRole.parent) TextButton(
                   onPressed: () => Navigator.of(context).pushNamed(Routes.dashboard),
                   child: Text(context.t('nav_dashboard'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
                 ),
-                TextButton(
+                if (local || role == AccountRole.scout) TextButton(
                   onPressed: () => Navigator.of(context).pushNamed(Routes.scoutDashboard),
                   child: Text(context.t('nav_scout_dashboard'), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w800)),
                 ),
@@ -238,14 +252,15 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
+        if (local || role == AccountRole.admin) IconButton(
           tooltip: context.t('admin_panel'),
           onPressed: () => Navigator.of(context).pushNamed(Routes.admin),
           icon: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.white),
         ),
         const LangSwitcher(showIcon: false),
         const SizedBox(width: 10),
-        AppButton(
+        const AccountButton(),
+        if (local || guest) AppButton(
           label: context.t('register_free'),
           style: BtnStyle.gold,
           expand: false,
@@ -271,6 +286,11 @@ class _HomeDrawer extends StatelessWidget {
           title: Text(context.t(k), style: const TextStyle(color: AppColors.white, fontWeight: FontWeight.w700)),
           onTap: onTap,
         );
+    // في الوضع السحابي تظهر لكل حساب صفحاته فقط
+    final app = context.app;
+    final local = app.cloud == null;
+    final role = app.account?.role;
+    final guest = !local && role == null;
     void go(String route, [Object? args]) {
       Navigator.of(context).pop();
       Navigator.of(context).pushNamed(route, arguments: args);
@@ -293,21 +313,32 @@ class _HomeDrawer extends StatelessWidget {
             item(Icons.shield_outlined, 'nav_safety', () => onSection(keys.safety)),
             item(Icons.travel_explore_rounded, 'nav_scouts', () => onSection(keys.scouts)),
             const Divider(color: AppColors.white20),
-            item(Icons.how_to_reg_outlined, 'gw_title', () => go(Routes.register)),
-            item(Icons.person_add_alt_1_rounded, 'nav_register_player', () => go(Routes.registerPlayer)),
-            item(Icons.verified_user_outlined, 'gv_nav', () => go(Routes.verifyGuardian)),
-            item(Icons.badge_outlined, 'nav_register_scout', () => go(Routes.registerScout)),
-            item(Icons.dashboard_outlined, 'nav_dashboard', () => go(Routes.dashboard)),
-            item(Icons.travel_explore_rounded, 'nav_scout_dashboard', () => go(Routes.scoutDashboard)),
+            if (guest) item(Icons.login_rounded, 'login', () => go(Routes.login)),
+            if (local || guest) ...[
+              item(Icons.how_to_reg_outlined, 'gw_title', () => go(Routes.register)),
+              item(Icons.person_add_alt_1_rounded, 'nav_register_player', () => go(Routes.registerPlayer)),
+              item(Icons.badge_outlined, 'nav_register_scout', () => go(Routes.registerScout)),
+            ],
+            if (local || role == AccountRole.parent) ...[
+              item(Icons.dashboard_outlined, 'nav_dashboard', () => go(Routes.dashboard)),
+              item(Icons.verified_user_outlined, 'gv_nav', () => go(Routes.verifyGuardian)),
+            ],
+            if (local || role == AccountRole.scout)
+              item(Icons.travel_explore_rounded, 'nav_scout_dashboard', () => go(Routes.scoutDashboard)),
             item(Icons.sports_soccer_rounded, 'nav_clubs', () => go(Routes.clubs)),
-            item(Icons.video_call_outlined, 'nav_upload', () => go(Routes.upload, 'youssef')),
-            item(Icons.account_circle_outlined, 'nav_profile', () => go(Routes.profile, 'youssef')),
-            item(Icons.admin_panel_settings_outlined, 'admin_panel', () => go(Routes.admin)),
-            item(Icons.fact_check_outlined, 'av_queue', () => go(Routes.adminVerify)),
+            if (local) ...[
+              item(Icons.video_call_outlined, 'nav_upload', () => go(Routes.upload, 'youssef')),
+              item(Icons.account_circle_outlined, 'nav_profile', () => go(Routes.profile, 'youssef')),
+            ],
+            if (local || role == AccountRole.admin) ...[
+              item(Icons.admin_panel_settings_outlined, 'admin_panel', () => go(Routes.admin)),
+              item(Icons.fact_check_outlined, 'av_queue', () => go(Routes.adminVerify)),
+            ],
             const Divider(color: AppColors.white20),
             item(Icons.gavel_rounded, 'nav_legal', () => go(Routes.legal)),
             item(Icons.policy_outlined, 'nav_user_policies', () => go(Routes.userPolicies)),
-            item(Icons.restart_alt_rounded, 'reset_demo', () async {
+            if (role != null) item(Icons.logout_rounded, 'logout', () => logOut(context)),
+            if (local) item(Icons.restart_alt_rounded, 'reset_demo', () async {
               final app = context.app;
               final messenger = ScaffoldMessenger.of(context);
               final msg = context.t('reset_done');

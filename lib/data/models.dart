@@ -184,12 +184,8 @@ class Lists {
 
   static const scoutTypes = ['scout_independent', 'scout_academy', 'scout_club'];
 
-  /// صلة القرابة بالموهبة
-  static const relations = [
-    'rel_father', 'rel_mother', 'rel_grandfather', 'rel_grandmother',
-    'rel_uncle_paternal', 'rel_aunt_paternal', 'rel_uncle_maternal', 'rel_aunt_maternal',
-    'rel_brother', 'rel_sister', 'rel_guardian', 'rel_other',
-  ];
+  /// صلة القرابة بالموهبة: من يحق له التسجيل
+  static const relations = ['rel_father', 'rel_mother', 'rel_guardian'];
 
   /// الأب والأم لا يحتاجان إثبات وصاية إضافي
   static bool isParentRelation(String r) => r == 'rel_father' || r == 'rel_mother';

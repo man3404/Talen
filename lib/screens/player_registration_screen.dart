@@ -4,6 +4,7 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
 
 /// تسجيل لاعب (11–16) بواسطة ولي الأمر — 3 خطوات (Meta AI1)
@@ -17,6 +18,7 @@ class PlayerRegistrationScreen extends StatefulWidget {
 class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
   int _step = 0;
   String? _createdId;
+  bool _confirmEmail = false;
 
   // الخطوة 1: حساب ولي الأمر
   final _parentName = TextEditingController();
@@ -80,7 +82,11 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
       return;
     }
     setState(() => _saving = true);
-    final id = await context.app.registerChild(
+    final messenger = ScaffoldMessenger.of(context);
+    final String? id;
+    try {
+      id = await context.app.registerChild(
+      password: _password.text,
       parent: _parentName.text,
       relation: _relation!,
       parentCountryKey: _country!,
@@ -94,11 +100,19 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
       footKey: _foot,
       city: _city.text.trim(),
       club: _club.text.trim(),
-    );
+      );
+    } catch (e) {
+      debugPrint('Register failed: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(errorText(context, e))));
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _saving = false;
       _createdId = id;
+      _confirmEmail = id == null;
     });
   }
 
@@ -148,7 +162,7 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
             ),
             const SizedBox(height: 20),
             ResponsiveCenter(
-              child: _createdId != null ? _success() : _formCard(),
+              child: _confirmEmail ? _confirm() : (_createdId != null ? _success() : _formCard()),
             ),
             const SizedBox(height: 16),
             ResponsiveCenter(
@@ -183,8 +197,9 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(context.t('saved_requests', {'n': app.savedRegistrations}),
-                      style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                  if (app.cloud == null)
+                    Text(context.t('saved_requests', {'n': app.savedRegistrations}),
+                        style: const TextStyle(color: AppColors.muted, fontSize: 12)),
                   const SizedBox(height: 30),
                 ],
               ),
@@ -194,6 +209,19 @@ class _PlayerRegistrationScreenState extends State<PlayerRegistrationScreen> {
       ),
     );
   }
+
+  Widget _confirm() => SuccessPanel(
+        icon: Icons.mark_email_unread_outlined,
+        title: context.t('confirm_t'),
+        body: context.t('confirm_parent_b', {'email': _email.text.trim()}),
+        actions: [
+          AppButton(
+            label: context.t('login'),
+            icon: Icons.login_rounded,
+            onPressed: () => Navigator.of(context).pushReplacementNamed(Routes.login),
+          ),
+        ],
+      );
 
   Widget _success() {
     return SuccessPanel(
