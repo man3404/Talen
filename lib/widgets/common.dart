@@ -93,12 +93,16 @@ class LogoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // بدون محتوى خاص: يظهر شعار التطبيق
+    if (child == null) {
+      return Image.asset('assets/logo/icon.png', width: size, height: size, filterQuality: FilterQuality.medium);
+    }
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(size * 0.28)),
-      child: child ?? Text(letter, style: AppTheme.display(size * 0.45, color: AppColors.green, weight: FontWeight.w900)),
+      child: child,
     );
   }
 }

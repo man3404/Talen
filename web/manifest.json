@@ -1,11 +1,11 @@
 {
-    "name": "talent_scout",
-    "short_name": "talent_scout",
+    "name": "Talent Scout • موهبة",
+    "short_name": "موهبة",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0A2E22",
+    "theme_color": "#0A2E22",
+    "description": "منصة مواهب كرة القدم للأعمار 11-16",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
