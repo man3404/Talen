@@ -29,14 +29,19 @@ abstract class DataStore {
   Future<void> updatePlayer(Player pl);
   Future<void> deletePlayer(String id);
   Future<int> insertVideo(String playerId, PlayerVideo v);
-  Future<void> setVideoStatus(int id, VideoStatus status);
+  Future<void> deleteVideoRow(int id);
+  Future<void> setVideoStatus(int id, VideoStatus status, {String reasonKey = '', String note = ''});
+
+  /// سحب موافقة ولي الأمر أو إعادتها
+  Future<void> setWithdrawn(String playerId, bool withdrawn);
+  Future<void> markNoticesRead();
   Future<void> setSaved(String playerId, bool saved);
   Future<void> insertContactRequest(String playerId);
   Future<void> insertScoutRequest(ScoutRequest r);
   Future<void> setRequestStatus(String id, RequestStatus status);
   Future<int> insertNotice(AppNotice n);
   Future<int> insertApplication(ScoutApplication a);
-  Future<void> setApplicationStatus(int id, AppStatus status);
+  Future<void> saveApplicationReview(ScoutApplication a, {String note = ''});
   Future<void> insertVerification(GuardianVerification v);
   Future<void> deletePendingVerification(String playerId);
   Future<void> saveVerificationReview(GuardianVerification v, VerifyAudit audit);
@@ -88,6 +93,7 @@ class DbRows {
         'age': pl.age,
         'position_key': pl.positionKey,
         'relation_key': pl.relationKey,
+        'height_cm': pl.heightCm,
         'verified': pl.verified ? 1 : 0,
       };
 
@@ -116,6 +122,7 @@ class DbRows {
         relationKey: (r['relation_key'] as String?) ?? 'rel_father',
         verified: _int(r['verified'], 1) == 1,
         publicListed: _int(r['public_listed'], 0) == 1,
+        withdrawn: _int(r['withdrawn'], 0) == 1,
         videos: videos,
       );
 
@@ -129,6 +136,8 @@ class DbRows {
         'description': v.description,
         'source': v.source,
         'created_at': createdAt,
+        // العمود يُنشئه 6_photos.sql، والفيديو هو القيمة الافتراضية
+        if (v.isPhoto) 'kind': 'photo',
       };
 
   static PlayerVideo videoFromRow(Map<String, Object?> r) => PlayerVideo(
@@ -140,6 +149,8 @@ class DbRows {
         highlight: _int(r['highlight'], 0) == 1,
         description: r['description'] as String?,
         source: r['source'] as String?,
+        reasonKey: (r['reason_key'] as String?) ?? '',
+        isPhoto: r['kind'] == 'photo',
       );
 
   static Map<String, Object?> requestToRow(ScoutRequest r) => {
@@ -160,6 +171,7 @@ class DbRows {
         countryKey: (r['country_key'] as String?) ?? 'c_other',
         date: (r['date'] as String?) ?? '',
         orgName: (r['org_name'] as String?) ?? '',
+        scoutId: (r['scout_id'] as String?) ?? (r['name'] as String),
         status: RequestStatus.values.asNameMap()[r['status']] ?? RequestStatus.fresh,
       );
 
@@ -180,6 +192,8 @@ class DbRows {
       titleKey: r['title_key'] as String,
       bodyKey: r['body_key'] as String,
       args: decoded.map((k, v) => MapEntry(k, '$v')),
+      read: r['read_at'] != null,
+      at: (r['created_at'] as String?) ?? '',
     );
   }
 
@@ -216,6 +230,9 @@ class DbRows {
       website: (r['website'] as String?) ?? '',
       status: AppStatus.values.asNameMap()[r['status']] ?? AppStatus.pending,
       createdAt: (r['created_at'] as String?) ?? '',
+      userId: (r['user_id'] as String?) ?? '',
+      reasonKey: (r['reason_key'] as String?) ?? '',
+      validUntil: (r['valid_until'] as String?) ?? '',
     );
   }
 }

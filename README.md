@@ -16,7 +16,7 @@ flutter run            # أو: flutter run -d chrome  /  flutter run -d windows
 
 ## القاعدة السحابية والحسابات (Supabase)
 
-1. في SQL Editor نفّذ بالترتيب: `supabase/1_remove_demo.sql` (يحذف الجداول التجريبية، مرة واحدة فقط) ثم `supabase/2_schema.sql` ثم `supabase/4_public_profiles.sql`.
+1. في SQL Editor نفّذ بالترتيب: `supabase/1_remove_demo.sql` (يحذف الجداول التجريبية، مرة واحدة فقط) ثم `supabase/2_schema.sql` ثم `supabase/4_public_profiles.sql` ثم `supabase/5_safety.sql` ثم `supabase/6_photos.sql`. إذا أعدت تشغيل ملف فأعد تشغيل ما بعده بالترتيب.
 2. في Authentication → Sign In / Providers أغلق **Allow anonymous sign-ins**.
 3. المدير: سجّل حساباً عادياً من التطبيق، ثم ضع بريده في `supabase/3_make_admin.sql` ونفّذه.
 4. المفتاح العام (Publishable) في `lib/data/db/supabase_config.dart`. لا تضع مفتاح secret / service_role.
@@ -29,10 +29,29 @@ flutter run            # أو: flutter run -d chrome  /  flutter run -d windows
 | إدارة | كل شيء، وهي وحدها من يعتمد أو يرفض |
 
 - الصلاحيات تفرضها القاعدة (RLS)، والواجهة تخفي فقط ما لا يخص الحساب.
-- الفيديوهات في مجلد خاص (Storage) وتُفتح برابط مؤقت، والحد 50 ميجابايت للملف.
+- الفيديوهات والصور في مجلد خاص (Storage) وتُفتح برابط مؤقت. حد الملف 50 ميجابايت في خطة Supabase المجانية (`maxVideoMb` في `cloud_database.dart` وحد المجلد في Supabase).
+- كل صيغ الفيديو مقبولة وتُحفظ كما هي بلا تحويل. إذا لم يشغّلها جهاز المشرف يفتحها خارج التطبيق أو يطلب إعادة الرفع بصيغة MP4.
+- الصور: 6 لكل لاعب، تُصغَّر وتُحذف منها بيانات الموقع والجهاز قبل الرفع (`lib/data/media_files.dart`)، ولا تظهر للعامة.
 - وثيقة ولي الأمر وفيديو الإقرار ورمز الجوال ما زالت محاكاة ولا تُرفع.
 - تأكيد البريد يحتاج خادم بريد خاص (Authentication → SMTP) قبل الإطلاق.
+- قبل تنفيذ `5_safety.sql` يعمل التطبيق كما كان، وتظهر رسالة في لوحة الإدارة، وتبقى ميزات السلامة مغلقة.
 - إفراغ `publishableKey` يعيد التطبيق إلى الوضع المحلي ببيانات تجريبية وبلا حسابات.
+
+## السلامة والمراجعة
+
+| الميزة | الملف | من يستخدمها |
+|---|---|---|
+| توثيق الكشافين (خطورة، قائمة فحص، رفض بسبب، تجديد سنوي، إيقاف) | `lib/screens/admin_safety_screen.dart` | الإدارة |
+| مراجعة الفيديو والبلاغات وسجل القرارات | `lib/screens/admin_safety_screen.dart` | الإدارة |
+| الإبلاغ عن كشّاف، حظره، سحب الموافقة | `lib/screens/family_safety_screen.dart` | ولي الأمر |
+| صندوق الإشعارات | `lib/screens/notifications_screen.dart` | ولي الأمر والكشّاف |
+| بحث الكشّاف والبحث المحفوظ | `lib/widgets/scout_search.dart` | الكشّاف |
+| ملخص قواعد FIFA والإقرار | `lib/screens/fifa_screen.dart` و `lib/data/fifa_content.dart` | الجميع |
+
+- الحظر وسحب الموافقة تنفذهما القاعدة: يختفي الملف والفيديو وبيانات التواصل فوراً.
+- لكل كشّاف 10 طلبات تواصل كحد أعلى خلال 24 ساعة، وتوثيقه يسري سنة.
+- نص FIFA ملخص مبني على إصدار يناير 2027. عند صدور إصدار جديد حدّث النص و `fifaVersion` ليُطلب الإقرار من جديد.
+- درجة الخطورة تقدير آلي للترتيب فقط، ولا تتخذ قراراً.
 
 ## تطبيق الإدارة
 

@@ -21,6 +21,7 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
   int? _age;
   String? _position;
   String _foot = 'foot_right';
+  int _height = 160;
   String? _country;
   final _city = TextEditingController();
   final _club = TextEditingController();
@@ -65,6 +66,7 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
       positionKey: _position!,
       countryKey: _country!,
       footKey: _foot,
+      heightCm: _height,
       city: _city.text,
       club: _club.text,
     );
@@ -171,6 +173,8 @@ class _AddTalentScreenState extends State<AddTalentScreen> {
             ),
         ],
       ),
+      FieldLabel('${context.t('sx_height_label')}: $_height'),
+      HeightSlider(value: _height, onChanged: (v) => setState(() => _height = v)),
       FieldLabel(context.t('country'), required: true),
       KeyDropdown(value: _country, keys: Lists.countries, hint: context.t('choose'), onChanged: (v) => setState(() => _country = v)),
       FieldLabel(context.t('city_optional')),

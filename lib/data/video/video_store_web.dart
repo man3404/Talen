@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:video_player/video_player.dart';
@@ -25,7 +26,10 @@ extension type _Cache._(JSObject _) implements JSObject {
   external JSPromise<JSBoolean> delete(JSString key);
 }
 
+@JS('Response')
 extension type _Response._(JSObject _) implements JSObject {
+  external factory _Response(JSAny body);
+  external JSPromise<JSArrayBuffer> arrayBuffer();
   external JSPromise<JSObject> blob();
 }
 
@@ -54,6 +58,20 @@ Future<VideoPlayerController> openSaved(String source) async {
   if (response == null) throw StateError('Video not found: $source');
   final blob = await response.blob().toDart;
   return VideoPlayerController.networkUrl(Uri.parse(_url.createObjectURL(blob).toDart));
+}
+
+Future<String> savePhoto(Uint8List bytes, String ext) async {
+  final key = 'talent-photo-${DateTime.now().microsecondsSinceEpoch}';
+  final cache = await _open();
+  await cache.put(key.toJS, _Response(bytes.toJS)).toDart;
+  return key;
+}
+
+Future<Uint8List> readPhoto(String source) async {
+  final cache = await _open();
+  final response = await cache.match(source.toJS).toDart;
+  if (response == null) throw StateError('Photo not found: $source');
+  return (await response.arrayBuffer().toDart).toDart.asUint8List();
 }
 
 Future<void> deleteVideo(String source) async {

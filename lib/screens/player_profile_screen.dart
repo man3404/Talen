@@ -4,7 +4,9 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_box.dart';
 import '../widgets/player_card.dart';
+import '../widgets/safety_widgets.dart';
 import '../widgets/video_box.dart';
 
 /// الملف الشخصي للاعب كما يراه الكشّاف (Meta AI2 / AI6)
@@ -31,6 +33,10 @@ class PlayerProfileScreen extends StatelessWidget {
       _FootballData(player: p),
       const SizedBox(height: 16),
       _Videos(player: p),
+      if (p.approvedPhotos.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _Photos(player: p),
+      ],
     ];
     final side = [
       if (app.cloud == null || app.account?.scoutApproved == true) ...[
@@ -119,7 +125,13 @@ class _HeroCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(color: AppColors.gold, width: 4),
                           ),
-                          child: Text(p.initial, style: AppTheme.display(46, color: AppColors.white, weight: FontWeight.w900)),
+                          child: PlayerAvatar(
+                            player: p,
+                            size: 84,
+                            radius: 18,
+                            fallback:
+                                Text(p.initial, style: AppTheme.display(46, color: AppColors.white, weight: FontWeight.w900)),
+                          ),
                         ),
                         PositionedDirectional(
                           start: -6,
@@ -140,6 +152,7 @@ class _HeroCard extends StatelessWidget {
                             runSpacing: 6,
                             children: [
                               Pill(context.years(p.age), icon: Icons.calendar_today_outlined, bg: AppColors.white, fg: AppColors.text),
+                              Pill(p.code, bg: AppColors.white10, fg: AppColors.white),
                               Pill(context.playerCity(p), icon: Icons.location_on_outlined, bg: AppColors.gold, fg: AppColors.green),
                               Pill(context.t(p.positionKey), bg: Colors.transparent, fg: AppColors.white, border: AppColors.white70),
                             ],
@@ -441,6 +454,32 @@ class _Videos extends StatelessWidget {
   }
 }
 
+class _Photos extends StatelessWidget {
+  const _Photos({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.t('ph_approved'), style: AppTheme.display(21)),
+            const SizedBox(height: 14),
+            PhotoGrid(
+              children: [
+                for (final v in player.approvedPhotos)
+                  GestureDetector(
+                    onTap: () => showPhotoDialog(context, v),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(16), child: PhotoBox(photo: v)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
 class _ScoutActions extends StatelessWidget {
   const _ScoutActions({required this.player});
 
@@ -462,16 +501,18 @@ class _ScoutActions extends StatelessWidget {
           Text(context.t('scout_actions'), style: AppTheme.display(23, color: const Color(0xFF3A2D05))),
           Text('${p.firstName} • ${context.years(p.age)} • ${context.t(p.positionKey)}',
               style: const TextStyle(color: Color(0xFF3A2D05), fontWeight: FontWeight.w700)),
+          if (isCrossBorder(context, p))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Pill(context.t('sx_cross'), icon: Icons.gavel_rounded, bg: AppColors.white, fg: AppColors.danger),
+            ),
           const SizedBox(height: 14),
           AppButton(
             label: requested ? context.t('contact_requested') : context.t('request_contact'),
             icon: requested ? Icons.check_circle_rounded : Icons.favorite_border_rounded,
             onPressed: requested
                 ? null
-                : () {
-                    app.requestContact(p.id);
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('contact_requested_snack'))));
-                  },
+                : () => startContact(context, p),
           ),
           const SizedBox(height: 10),
           AppButton(
@@ -480,6 +521,15 @@ class _ScoutActions extends StatelessWidget {
             icon: saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
             onPressed: () => app.toggleSaved(p.id),
           ),
+          if (app.safetyReady && (p.approvedVideos.isNotEmpty || p.approvedPhotos.isNotEmpty)) ...[
+            const SizedBox(height: 10),
+            AppButton(
+              label: context.t('rv_title'),
+              style: BtnStyle.light,
+              icon: Icons.flag_outlined,
+              onPressed: () => showVideoReport(context, p),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(context.t('parent_will_review'),
               textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF3A2D05), fontSize: 12, fontWeight: FontWeight.w700)),

@@ -4,10 +4,9 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/db/app_database.dart';
-import '../data/models.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
-import '../widgets/video_box.dart';
+import '../widgets/safety_widgets.dart';
 
 /// لوحة الإدارة التجريبية: مراجعة الفيديوهات وطلبات الكشافين + حالة قاعدة البيانات
 class AdminScreen extends StatefulWidget {
@@ -64,25 +63,34 @@ class _AdminScreenState extends State<AdminScreen> {
       ],
     );
 
-    final videos = _Block(
-      icon: Icons.video_library_outlined,
-      title: context.t('pending_videos'),
-      count: app.pendingVideos.length,
-      children: [
-        if (app.pendingVideos.isEmpty) _empty(context.t('no_pending_videos')),
-        for (final item in app.pendingVideos) _VideoTile(player: item.$1, video: item.$2),
-      ],
-    );
-
-    final apps = _Block(
-      icon: Icons.badge_outlined,
-      title: context.t('scout_applications'),
-      count: app.pendingApplications.length,
-      children: [
-        if (app.applications.isEmpty) _empty(context.t('no_applications')),
-        for (final a in app.applications) _ApplicationTile(application: a),
-      ],
-    );
+    // القوائم الثلاث تُراجع في شاشة السلامة، بسبب واضح وسجل لكل قرار
+    Widget queue(IconData icon, String key, int count, int tab) => _Block(
+          icon: icon,
+          title: context.t(key),
+          count: count,
+          children: [
+            AppButton(
+              label: context.t('as_open'),
+              style: BtnStyle.gold,
+              icon: Icons.fact_check_outlined,
+              height: 46,
+              onPressed: () => Navigator.of(context).pushNamed(Routes.adminSafety, arguments: tab),
+            ),
+          ],
+        );
+    final reports = queue(Icons.flag_outlined, 'as_reports', app.openReports.length, 2);
+    final videos = queue(Icons.video_library_outlined, 'as_videos', app.pendingVideos.length, 1);
+    final apps = queue(Icons.badge_outlined, 'as_scouts', app.pendingApplications.length, 0);
+    final sections = <Widget>[
+      if (!app.safetyReady)
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: DangerBanner(context.t('sf_not_ready')))
+      else if (!app.photosReady)
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: DangerBanner(context.t('ph_not_ready'))),
+      reports,
+      verify,
+      videos,
+      apps,
+    ];
 
     final clubs = _Block(
       icon: Icons.sports_soccer_rounded,
@@ -247,12 +255,12 @@ class _AdminScreenState extends State<AdminScreen> {
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Column(children: [verify, videos, apps, clubs])),
+                        Expanded(child: Column(children: [...sections, clubs])),
                         const SizedBox(width: 18),
                         Expanded(child: db),
                       ],
                     )
-                  : Column(children: [verify, videos, apps, clubs, db]),
+                  : Column(children: [...sections, clubs, db]),
             ),
             const SizedBox(height: 30),
           ],
@@ -295,158 +303,6 @@ class _Block extends StatelessWidget {
             ...children,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _VideoTile extends StatelessWidget {
-  const _VideoTile({required this.player, required this.video});
-
-  final Player player;
-  final PlayerVideo video;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.app;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.creamCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              InitialAvatar(letter: player.initial, size: 42, square: true),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${player.firstName} • ${context.years(player.age)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('${context.videoTitle(video)} • ${video.duration}', style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-                  ],
-                ),
-              ),
-              Pill(context.t('under_review'), bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11),
-            ],
-          ),
-          if (video.description != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('“${video.description}”', style: const TextStyle(color: AppColors.muted, fontStyle: FontStyle.italic)),
-            ),
-          const SizedBox(height: 10),
-          if (video.source != null) ...[
-            AppButton(
-              label: context.t('watch'),
-              style: BtnStyle.gold,
-              icon: Icons.play_arrow_rounded,
-              height: 42,
-              onPressed: () => showVideoDialog(context, video),
-            ),
-            const SizedBox(height: 10),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: context.t('approve'),
-                  icon: Icons.check_rounded,
-                  height: 42,
-                  onPressed: () => app.reviewVideo(player, video, approve: true),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  label: context.t('reject'),
-                  style: BtnStyle.light,
-                  icon: Icons.close_rounded,
-                  height: 42,
-                  onPressed: () => app.reviewVideo(player, video, approve: false),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ApplicationTile extends StatelessWidget {
-  const _ApplicationTile({required this.application});
-
-  final ScoutApplication application;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = application;
-    final app = context.app;
-    final (String label, Color bg, Color fg) = switch (a.status) {
-      AppStatus.pending => (context.t('under_review'), AppColors.goldSoft, AppColors.goldText),
-      AppStatus.approved => (context.t('approved'), AppColors.successSoft, AppColors.success),
-      AppStatus.rejected => (context.t('rejected'), AppColors.dangerSoft, AppColors.danger),
-    };
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.creamCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(a.fullName, style: AppTheme.display(17))),
-              Pill(label, bg: bg, fg: fg, fontSize: 11),
-            ],
-          ),
-          Text(
-            '${context.t(a.scoutType)}${a.orgName.isEmpty ? '' : ' • ${a.orgName}'} • ${context.t(a.countryKey)}',
-            style: const TextStyle(color: AppColors.muted),
-          ),
-          Text('${a.email} • ${a.phone}', textDirection: TextDirection.ltr, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
-          const SizedBox(height: 4),
-          Text(
-            '${context.t('experience_years')}: ${a.experience} • ${a.regions.map((r) => context.t(r)).join('، ')}',
-            style: const TextStyle(fontSize: 12.5),
-          ),
-          if (a.status == AppStatus.pending) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    label: context.t('approve'),
-                    icon: Icons.check_rounded,
-                    height: 42,
-                    onPressed: () => app.reviewApplication(a, approve: true),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppButton(
-                    label: context.t('reject'),
-                    style: BtnStyle.light,
-                    icon: Icons.close_rounded,
-                    height: 42,
-                    onPressed: () => app.reviewApplication(a, approve: false),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }

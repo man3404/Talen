@@ -54,7 +54,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("2. البيانات التي نجمعها", "نجمع الحد الأدنى اللازم لتشغيل الخدمة فقط.", [
           "عن ولي الأمر: الاسم، صلة القرابة، الدولة، رقم الجوال، البريد الإلكتروني، لغة الحساب.",
           "عن اللاعب: الاسم الأول، العمر، المركز، القدم المفضلة، والمدينة والنادي اختيارياً.",
-          "فيديوهات كرة القدم التي يوافق عليها ولي الأمر قبل الرفع.",
+          "فيديوهات وصور كرة القدم التي يوافق عليها ولي الأمر قبل الرفع. تُحذف بيانات الموقع المخفية من الصور قبل رفعها.",
         ]),
         _S("3. البيانات التي لا نجمعها أبداً", "بعض البيانات ممنوعة تماماً لحماية الطفل.", [
           "اسم العائلة أو الاسم الكامل للاعب.",
@@ -74,7 +74,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("6. من يرى البيانات", "الظهور العام محدود جداً.", [
           "لا يظهر الملف للعامة إلا إذا فعّل ولي الأمر ذلك بنفسه، ويمكنه إيقافه في أي وقت.",
           "يظهر للعامة عند التفعيل: الاسم الأول، العمر، المركز، القدم المفضلة، والدولة فقط.",
-          "المدينة والنادي والفيديوهات المعتمدة تظهر للكشافين المعتمدين فقط.",
+          "المدينة والنادي والفيديوهات والصور المعتمدة تظهر للكشافين المعتمدين فقط.",
           "لا تظهر بيانات التواصل لأي كشّاف إلا بعد قبول ولي الأمر.",
           "تطّلع الإدارة على البيانات لأغراض المراجعة والأمان فقط.",
         ]),
@@ -247,7 +247,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("2. Data we collect", "We collect only the minimum needed to run the service.", [
           "Parent: name, relationship, country, phone, email, account language.",
           "Player: first name, age, position, preferred foot, and optionally city and club.",
-          "Football videos approved by the parent before upload.",
+          "Football videos and photos approved by the parent before upload. Hidden location data is removed from photos before upload.",
         ]),
         _S("3. Data we never collect", "Some data is fully prohibited to protect the child.", [
           "The player's surname or full name.",
@@ -267,7 +267,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("6. Who sees the data", "Public visibility is very limited.", [
           "The profile is not public unless the parent turns it on, and they can turn it off at any time.",
           "When turned on, the public sees only: first name, age, position, preferred foot and country.",
-          "City, club and approved videos are shown to approved scouts only.",
+          "City, club and approved videos and photos are shown to approved scouts only.",
           "No scout sees contact details before the parent accepts.",
           "The platform team accesses data for review and safety only.",
         ]),
@@ -440,7 +440,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("2. Données collectées", "Nous collectons uniquement le minimum nécessaire.", [
           "Parent : nom, lien de parenté, pays, téléphone, e-mail, langue du compte.",
           "Joueur : prénom, âge, poste, pied préféré, et en option ville et club.",
-          "Vidéos de football approuvées par le parent avant l'envoi.",
+          "Vidéos et photos de football approuvées par le parent avant l'envoi. La localisation cachée est retirée des photos avant l'envoi.",
         ]),
         _S("3. Données jamais collectées", "Certaines données sont strictement interdites pour protéger l'enfant.", [
           "Le nom de famille ou le nom complet du joueur.",
@@ -460,7 +460,7 @@ const Map<String, List<PolicyDoc>> _legal = {
         _S("6. Qui voit les données", "La visibilité publique est très limitée.", [
           "Le profil n'est public que si le parent l'active, et il peut le désactiver à tout moment.",
           "Une fois activé, le public voit uniquement : prénom, âge, poste, pied préféré et pays.",
-          "La ville, le club et les vidéos approuvées sont réservés aux recruteurs validés.",
+          "La ville, le club, les vidéos et les photos approuvées sont réservés aux recruteurs validés.",
           "Aucun recruteur ne voit les coordonnées avant l'accord du parent.",
           "L'équipe accède aux données uniquement pour la vérification et la sécurité.",
         ]),

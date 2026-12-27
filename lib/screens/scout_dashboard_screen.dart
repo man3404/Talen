@@ -8,6 +8,8 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/safety_widgets.dart';
+import '../widgets/scout_search.dart';
 
 /// اسم الكشّاف ونوعه وبلده: من الحساب، أو القيم التجريبية في الوضع المحلي
 String _scoutName(BuildContext c) => c.app.cloud == null ? 'Karim' : (c.app.account?.shortName ?? '');
@@ -80,7 +82,11 @@ class _ScoutDashboardScreenState extends State<ScoutDashboardScreen> {
               children: [
                 switch (_tab) {
                   ScoutTab.overview => _Overview(onTab: (t) => setState(() => _tab = t)),
-                  ScoutTab.search => _SearchView(query: _query, onQuery: (q) => setState(() => _query = q)),
+                  ScoutTab.search => ScoutSearch(
+                      query: _query,
+                      onQuery: (q) => setState(() => _query = q),
+                      tile: (p) => _PlayerTile(player: p),
+                    ),
                   ScoutTab.saved => const _SavedView(),
                   ScoutTab.requests => const _RequestsView(),
                   ScoutTab.inbox => const _MailView(outbox: false),
@@ -256,7 +262,7 @@ class _SidebarState extends State<_Sidebar> {
                 },
                 style: const TextStyle(color: AppColors.white, fontSize: 13.5),
                 decoration: InputDecoration(
-                  hintText: context.t('sd_search_hint'),
+                  hintText: context.t('sx_hint'),
                   hintStyle: const TextStyle(color: AppColors.white70, fontSize: 12.5),
                   prefixIcon: const Icon(Icons.search_rounded, color: AppColors.white70, size: 20),
                   fillColor: AppColors.white10,
@@ -410,21 +416,7 @@ class _Header extends StatelessWidget {
       children: [
         const LangSwitcher(onDark: false, showIcon: false),
         const SizedBox(width: 6),
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            IconButton(onPressed: onBell, icon: const Icon(Icons.notifications_none_rounded)),
-            PositionedDirectional(
-              top: 10,
-              end: 10,
-              child: Container(
-                width: 8,
-                height: 8,
-                decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle),
-              ),
-            ),
-          ],
-        ),
+        NoticeBell(onPressed: onBell),
         if (!narrow) ...[
           const SizedBox(width: 4),
           InitialAvatar(letter: _initial(context), size: 36, bg: AppColors.green),
@@ -944,10 +936,19 @@ class _PlayerTile extends StatelessWidget {
                 TextSpan(text: p.firstName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 TextSpan(text: '  ${context.years(p.age)}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               ])),
-              Text('${context.t(p.positionKey)} • ${context.t(p.cityKey)} • ${context.t(p.clubKey)}',
+              Text('${context.t(p.positionKey)} • ${context.playerCity(p)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              Text('${iso(p.code)} • ${p.heightCm} ${context.t('cm')} • ${context.t('sx_videos', {'n': p.approvedVideos.length})}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              if (isCrossBorder(context, p))
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Pill(context.t('sx_cross'), icon: Icons.gavel_rounded, bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11),
+                ),
             ],
           ),
         ),
@@ -1063,116 +1064,13 @@ class _AlertTile extends StatelessWidget {
 // =====================================================================
 // التبويبات الأخرى
 // =====================================================================
-class _SearchView extends StatefulWidget {
-  const _SearchView({required this.query, required this.onQuery});
-
-  final String query;
-  final ValueChanged<String> onQuery;
-
-  @override
-  State<_SearchView> createState() => _SearchViewState();
-}
-
-class _SearchViewState extends State<_SearchView> {
-  String? _country;
-  int? _age;
-  String? _position;
-  late final _q = TextEditingController(text: widget.query);
-
-  @override
-  void didUpdateWidget(covariant _SearchView old) {
-    super.didUpdateWidget(old);
-    if (old.query != widget.query && _q.text != widget.query) _q.text = widget.query;
-  }
-
-  @override
-  void dispose() {
-    _q.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = context.app;
-    final q = widget.query.trim().toLowerCase();
-    final results = app.search(countryKey: _country, age: _age, positionKey: _position).where((p) {
-      if (q.isEmpty) return true;
-      final hay = [
-        p.firstName,
-        context.t(p.positionKey),
-        context.t(p.cityKey),
-        context.t(p.countryKey),
-      ].join(' ').toLowerCase();
-      return hay.contains(q);
-    }).toList();
-
-    Widget dd<T>(String label, T? value, List<(T?, String)> items, ValueChanged<T?> onChanged) => SizedBox(
-          width: 210,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FieldLabel(label),
-              DropdownButtonFormField<T?>(
-                value: value,
-                isExpanded: true,
-                borderRadius: BorderRadius.circular(14),
-                items: [for (final it in items) DropdownMenuItem<T?>(value: it.$1, child: Text(it.$2))],
-                onChanged: onChanged,
-              ),
-            ],
-          ),
-        );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _q,
-                onChanged: widget.onQuery,
-                decoration: InputDecoration(
-                  hintText: context.t('sd_search_hint'),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                ),
-              ),
-              Wrap(
-                spacing: 12,
-                children: [
-                  dd<String>(context.t('country'), _country,
-                      [(null, context.t('all_countries')), for (final c in Lists.countries) (c, context.t(c))],
-                      (v) => setState(() => _country = v)),
-                  dd<int>(context.t('age'), _age,
-                      [(null, context.t('all_ages')), for (final a in Lists.ages) (a, context.years(a))],
-                      (v) => setState(() => _age = v)),
-                  dd<String>(context.t('position'), _position,
-                      [(null, context.t('all_positions')), for (final p in Lists.positions) (p, context.t(p))],
-                      (v) => setState(() => _position = v)),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(context.t('results_count', {'n': results.length}),
-            style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.muted)),
-        const SizedBox(height: 8),
-        if (results.isEmpty) _Empty(icon: Icons.search_off_rounded, text: context.t('no_results')),
-        for (final p in results) _PlayerTile(player: p),
-      ],
-    );
-  }
-}
-
 class _SavedView extends StatelessWidget {
   const _SavedView();
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final saved = [for (final id in app.savedPlayers) app.playerById(id)].whereType<Player>().where((p) => p.verified).toList();
+    final saved = [for (final id in app.savedPlayers) app.playerById(id)].whereType<Player>().where((p) => p.visible).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1357,6 +1255,8 @@ class _NotificationsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // في السحابة لكل كشّاف إشعاراته الخاصة. محلياً الإشعارات المخزنة تخص ولي الأمر
+    if (context.app.cloud != null && context.app.safetyReady) return const NoticeCenter();
     final alerts = _scoutAlerts(context);
     return AppCard(
       child: Column(
@@ -1417,6 +1317,13 @@ class _SettingsViewState extends State<_SettingsView> {
               ),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        AppButton(
+          label: context.t('ff_nav'),
+          style: BtnStyle.outline,
+          icon: Icons.menu_book_outlined,
+          onPressed: () => Navigator.of(context).pushNamed(Routes.fifa),
         ),
         const SizedBox(height: 12),
         AppButton(

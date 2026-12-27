@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path/path.dart' as p;
@@ -29,6 +30,14 @@ Future<VideoPlayerController> openPicked(XFile file) async => VideoPlayerControl
 /// مشغّل لمقطع محفوظ
 Future<VideoPlayerController> openSaved(String source) async =>
     VideoPlayerController.file(File(p.join((await _folder()).path, source)));
+
+Future<String> savePhoto(Uint8List bytes, String ext) async {
+  final name = 'photo_${DateTime.now().microsecondsSinceEpoch}.$ext';
+  await File(p.join((await _folder()).path, name)).writeAsBytes(bytes, flush: true);
+  return name;
+}
+
+Future<Uint8List> readPhoto(String source) async => File(p.join((await _folder()).path, source)).readAsBytes();
 
 Future<void> deleteVideo(String source) async {
   final file = File(p.join((await _folder()).path, source));

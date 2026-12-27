@@ -383,21 +383,17 @@ const Map<String, List<String>> kStringsExtra = {
   'vu_minutes': ["2–3 دقائق", "2–3 minutes", "2–3 minutes"],
   'vu_all_formats': ["كل الصيغ", "All formats", "Tous formats"],
   'vu_reading': ["جارٍ قراءة الفيديو…", "Reading the video…", "Lecture de la vidéo…"],
-  'vu_read_failed': [
-    "هذا الجهاز أو المتصفح لا يستطيع تشغيل صيغة هذا الفيديو. حوّله إلى MP4 أو اختر مقطعاً آخر.",
-    "This device or browser cannot play this video's format. Convert it to MP4 or choose another clip.",
-    "Cet appareil ou navigateur ne peut pas lire ce format. Convertissez la vidéo en MP4 ou choisissez-en une autre."
-  ],
+  'vu_read_failed': ["تعذّر فتح الملف. اختره مرة أخرى.", "The file could not be opened. Pick it again.", "Impossible d'ouvrir le fichier. Choisissez-le à nouveau."],
   'vu_save_failed': [
     "تعذّر حفظ الفيديو على هذا الجهاز. تأكد من وجود مساحة كافية ثم أعد المحاولة.",
     "The video could not be saved on this device. Check free space and try again.",
     "La vidéo n'a pas pu être enregistrée. Vérifiez l'espace libre et réessayez."
   ],
   'vu_play_failed': [
-    "تعذّر تشغيل الفيديو. قد يكون الملف حُذف من هذا الجهاز.",
-    "The video could not be played. The file may have been removed from this device.",
-    "Lecture impossible. Le fichier a peut-être été supprimé de cet appareil."
+    "تعذّر تشغيل الفيديو هنا. قد لا يدعم هذا الجهاز صيغته، أو قد يكون الملف حُذف.",
+    "The video can't be played here. This device may not support its format, or the file was removed.",
+    "Lecture impossible ici. Le format n'est peut-être pas pris en charge, ou le fichier a été supprimé."
   ],
-  'vu_bad_size': ["الحجم أكبر من 100 ميجابايت", "The file is larger than 100 MB", "Le fichier dépasse 100 Mo"],
+  'vu_bad_size': ["الحجم أكبر من {mb} ميجابايت", "The file is larger than {mb} MB", "Le fichier dépasse {mb} Mo"],
   'vu_bad_duration': ["المدة ليست بين دقيقتين و3 دقائق", "Length is not between 2 and 3 minutes", "La durée n'est pas entre 2 et 3 minutes"],
 };

@@ -6,6 +6,8 @@ import '../app.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/db/cloud_database.dart' show AppError;
+import '../data/media_files.dart' show videoType;
+import '../data/models.dart' show PlayerVideo;
 import '../data/video/video_store.dart' show openPicked;
 import '../widgets/account_widgets.dart' show errorText;
 import '../widgets/common.dart';
@@ -24,20 +26,27 @@ class VideoUploadScreen extends StatefulWidget {
 
 /// المقطع الذي اختاره ولي الأمر مع مدته وحجمه الفعليين
 class _PickedVideo {
-  const _PickedVideo(this.file, this.seconds, this.bytes);
+  const _PickedVideo(this.file, this.seconds, this.bytes, {required this.playable, required this.maxMb});
   final XFile file;
-  final int seconds;
+
+  /// null إذا كانت الصيغة لا تُقرأ على هذا الجهاز، فتتأكد الإدارة من المدة
+  final int? seconds;
   final int bytes;
+
+  /// هل يستطيع هذا الجهاز تشغيل الصيغة؟ يُقبل الفيديو في الحالتين
+  final bool playable;
+  final int maxMb;
 
   String get name => file.name;
   double get mb => bytes / (1024 * 1024);
 
-  /// شروط المقطع. عند تغييرها عدّل أيضاً upload_rules وchk_* وvu_* في ملفات النصوص
+  String get length => seconds == null ? PlayerVideo.unknownLength : clockText(seconds!);
+
+  /// شروط المدة. عند تغييرها عدّل أيضاً upload_rules وchk_duration وvu_* في ملفات النصوص
   static const minSeconds = 120;
   static const maxSeconds = 180;
-  static const maxMb = 100;
 
-  bool get validDuration => seconds >= minSeconds && seconds <= maxSeconds;
+  bool get validDuration => seconds == null || (seconds! >= minSeconds && seconds! <= maxSeconds);
   bool get validSize => mb <= maxMb;
   bool get valid => validDuration && validSize;
 
@@ -84,23 +93,36 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
         _ => !_submitted,
       };
 
-  /// يختار فيديو من الجهاز ويقرأ مدته وحجمه
+  /// يقبل كل صيغ الفيديو، ويقرأ المدة والحجم إن أمكن
   Future<void> _pick() async {
     if (_reading) return;
     final messenger = ScaffoldMessenger.of(context);
     final failed = context.t('vu_read_failed');
+    final notVideo = context.t('vu_not_video');
+    final maxMb = context.app.maxVideoMb;
     VideoPlayerController? controller;
     try {
       final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
       if (file == null || !mounted) return;
+      if (videoType(file.name, file.mimeType) == null) {
+        messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(notVideo)));
+        return;
+      }
       setState(() => _reading = true);
       final bytes = await file.length();
-      controller = await openPicked(file);
-      await controller.initialize();
-      // صوت بلا صورة: المتصفح لا يدعم ترميز الفيديو (مثل HEVC)
-      if (controller.value.size.isEmpty) throw StateError('Unsupported video codec');
-      final seconds = (controller.value.duration.inMilliseconds / 1000).round();
-      if (mounted) setState(() => _file = _PickedVideo(file, seconds, bytes));
+      int? seconds;
+      var playable = false;
+      try {
+        controller = await openPicked(file);
+        await controller.initialize().timeout(const Duration(seconds: 20));
+        final ms = controller.value.duration.inMilliseconds;
+        if (ms > 0) seconds = (ms / 1000).round();
+        // صوت بلا صورة: المتصفح يعرف المدة لكنه لا يدعم ترميز الفيديو (مثل HEVC)
+        playable = !controller.value.size.isEmpty;
+      } catch (e) {
+        debugPrint('Format not playable here, accepted anyway: $e');
+      }
+      if (mounted) setState(() => _file = _PickedVideo(file, seconds, bytes, playable: playable, maxMb: maxMb));
     } catch (e, st) {
       debugPrint('Pick video failed: $e\n$st');
       messenger.showSnackBar(SnackBar(backgroundColor: AppColors.danger, content: Text(failed)));
@@ -119,7 +141,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
     final failed = context.t('vu_save_failed');
     try {
       final source = await app.storeVideo(f.file);
-      await app.addPendingVideo(widget.playerId, _type, clockText(f.seconds), description: _desc.text, source: source);
+      await app.addPendingVideo(widget.playerId, _type, f.length, description: _desc.text, source: source);
       if (mounted) setState(() => _submitted = true);
     } catch (e, st) {
       debugPrint('Save video failed: $e\n$st');
@@ -243,7 +265,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('2–3', style: AppTheme.numbers(30, color: AppColors.green)),
-              Text(context.t('upload_rules'), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
+              Text(context.t('upload_rules', {'mb': context.app.maxVideoMb}), style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
@@ -355,7 +377,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
               ),
               const SizedBox(height: 10),
               Text(context.t('drop_here'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              Text(context.t('upload_rules'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+              Text(context.t('upload_rules', {'mb': context.app.maxVideoMb}), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
               const SizedBox(height: 12),
               if (_reading)
                 Column(
@@ -368,7 +390,10 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
               else if (f == null)
                 AppButton(label: context.t('pick_demo_file'), style: BtnStyle.outline, expand: false, height: 42, onPressed: _pick)
               else ...[
-                VideoBox(key: ValueKey(f.file.path), open: () => openPicked(f.file)),
+                if (f.playable)
+                  VideoBox(key: ValueKey(f.file.path), open: () => openPicked(f.file))
+                else
+                  DemoNotice(context.t('vu_unplayable'), icon: Icons.info_outline_rounded),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -387,11 +412,11 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
                           children: [
                             Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                             Text(
-                              '${clockText(f.seconds)} · ${f.mb.toStringAsFixed(1)} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
+                              '${f.length} · ${f.mb.toStringAsFixed(1)} ${context.t('mb')} · ${f.valid ? context.t('valid') : context.t('invalid')}',
                               style: TextStyle(color: f.valid ? AppColors.success : AppColors.danger, fontWeight: FontWeight.w700, fontSize: 12.5),
                             ),
                             for (final k in f.problems)
-                              Text('• ${context.t(k)}', style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+                              Text('• ${context.t(k, {'mb': f.maxMb})}', style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
                           ],
                         ),
                       ),
@@ -440,6 +465,17 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             children: [
               Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, color: ok ? AppColors.success : AppColors.danger, size: 20),
               const SizedBox(width: 8),
+              Expanded(child: Text(context.t(k, {'mb': f.maxMb}), style: const TextStyle(fontWeight: FontWeight.w700))),
+            ],
+          ),
+        );
+    // فحص تكمله الإدارة لأن هذا الجهاز لا يقرأ الصيغة
+    Widget later(String k) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.hourglass_top_rounded, color: AppColors.goldText, size: 20),
+              const SizedBox(width: 8),
               Expanded(child: Text(context.t(k), style: const TextStyle(fontWeight: FontWeight.w700))),
             ],
           ),
@@ -457,9 +493,9 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             children: [
               Text(context.t('auto_checks'), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.muted)),
               const SizedBox(height: 10),
-              auto('chk_format', true),
+              if (f.playable) auto('chk_format', true) else later('chk_format_later'),
               auto('chk_size', f.validSize),
-              auto('chk_duration', f.validDuration),
+              if (f.seconds != null) auto('chk_duration', f.validDuration) else later('chk_duration_later'),
             ],
           ),
         ),
@@ -495,7 +531,7 @@ class _VideoUploadScreenState extends State<VideoUploadScreen> {
             children: [
               _kv(context.t('file'), f.name),
               _kv(context.t('video_type'), context.t(_type)),
-              _kv(context.t('duration'), clockText(f.seconds)),
+              _kv(context.t('duration'), f.length),
               if (_desc.text.trim().isNotEmpty) _kv(context.t('optional_desc'), _desc.text.trim()),
             ],
           ),

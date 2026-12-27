@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/l10n.dart';
@@ -8,9 +9,12 @@ import '../data/models.dart';
 /// مشغّل فيديو بسيط: تشغيل/إيقاف وشريط تقدّم.
 /// أعطه key مختلفاً عند تغيير المقطع حتى يُفتح من جديد.
 class VideoBox extends StatefulWidget {
-  const VideoBox({super.key, required this.open, this.maxHeight = 380});
+  const VideoBox({super.key, required this.open, this.maxHeight = 380, this.link});
 
   final Future<VideoPlayerController> Function() open;
+
+  /// رابط لفتح الملف في برنامج آخر إذا لم يدعم الجهاز صيغته (للإدارة فقط)
+  final Future<Uri> Function()? link;
   final double maxHeight;
 
   @override
@@ -32,6 +36,8 @@ class _VideoBoxState extends State<VideoBox> {
     try {
       c = await widget.open();
       await c.initialize();
+      // المتصفح يشغّل الصوت فقط إذا لم يدعم ترميز الصورة
+      if (c.value.size.isEmpty) throw StateError('Unsupported video codec');
       if (!mounted) {
         await c.dispose();
         return;
@@ -69,7 +75,19 @@ class _VideoBoxState extends State<VideoBox> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: AppColors.greenDeep, borderRadius: BorderRadius.circular(16)),
         child: _failed
-            ? Text(context.t('vu_play_failed'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.white))
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.t('vu_play_failed'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.white)),
+                  if (widget.link != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: AppColors.goldLight),
+                      onPressed: () async => launchUrl(await widget.link!(), mode: LaunchMode.externalApplication),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: Text(context.t('vu_open_outside')),
+                    ),
+                ],
+              )
             : const CircularProgressIndicator(color: AppColors.gold),
       );
     }

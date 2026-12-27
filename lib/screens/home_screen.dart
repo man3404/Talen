@@ -323,6 +323,7 @@ class _HomeDrawer extends StatelessWidget {
             if (local || role == AccountRole.parent) ...[
               item(Icons.dashboard_outlined, 'nav_dashboard', () => go(Routes.dashboard)),
               item(Icons.verified_user_outlined, 'gv_nav', () => go(Routes.verifyGuardian)),
+              item(Icons.flag_outlined, 'sf_center', () => go(Routes.familySafety)),
             ],
             if (local || role == AccountRole.scout)
               item(Icons.travel_explore_rounded, 'nav_scout_dashboard', () => go(Routes.scoutDashboard)),
@@ -334,8 +335,10 @@ class _HomeDrawer extends StatelessWidget {
             if (local || role == AccountRole.admin) ...[
               item(Icons.admin_panel_settings_outlined, 'admin_panel', () => go(Routes.admin)),
               item(Icons.fact_check_outlined, 'av_queue', () => go(Routes.adminVerify)),
+              item(Icons.shield_outlined, 'as_title', () => go(Routes.adminSafety)),
             ],
             const Divider(color: AppColors.white20),
+            item(Icons.menu_book_outlined, 'ff_nav', () => go(Routes.fifa)),
             item(Icons.gavel_rounded, 'nav_legal', () => go(Routes.legal)),
             item(Icons.policy_outlined, 'nav_user_policies', () => go(Routes.userPolicies)),
             if (role != null) item(Icons.logout_rounded, 'logout', () => logOut(context)),
@@ -1051,6 +1054,7 @@ class _Footer extends StatelessWidget {
                     link('lg_terms_short', () => Navigator.of(context).pushNamed(Routes.legal, arguments: 1)),
                     link('lg_ahkam_short', () => Navigator.of(context).pushNamed(Routes.legal, arguments: 2)),
                     link('nav_user_policies', () => Navigator.of(context).pushNamed(Routes.userPolicies)),
+                    link('ff_nav', () => Navigator.of(context).pushNamed(Routes.fifa)),
                     link('nav_clubs', () => Navigator.of(context).pushNamed(Routes.clubs)),
                   ],
                 ),

@@ -29,6 +29,7 @@ class JsonCodecs {
         'featured': p.featured,
         'relationKey': p.relationKey,
         'verified': p.verified,
+        'withdrawn': p.withdrawn,
         'videos': [for (final v in p.videos) video(v)],
       };
 
@@ -56,6 +57,7 @@ class JsonCodecs {
         // نسخ محفوظة قبل إضافة التحقق: يبقى الملف ظاهراً إلا إذا كان ينقصه إثبات الوصاية
         verified: (j['verified'] as bool?) ??
             (j['isChild'] != true || Lists.isParentRelation(_s(j['relationKey']) ?? 'rel_father')),
+        withdrawn: j['withdrawn'] == true,
         videos: [
           for (final v in (j['videos'] as List<dynamic>? ?? const [])) videoFrom(v as Map<String, dynamic>),
         ],
@@ -70,6 +72,8 @@ class JsonCodecs {
         'highlight': v.highlight,
         'description': v.description,
         'source': v.source,
+        'reasonKey': v.reasonKey,
+        'photo': v.isPhoto,
       };
 
   static PlayerVideo videoFrom(Map<String, dynamic> j) => PlayerVideo(
@@ -81,6 +85,8 @@ class JsonCodecs {
         highlight: j['highlight'] == true,
         description: _s(j['description']),
         source: _s(j['source']),
+        reasonKey: _s(j['reasonKey']) ?? '',
+        isPhoto: j['photo'] == true,
       );
 
   static Map<String, Object?> request(ScoutRequest r) => {
@@ -100,6 +106,7 @@ class JsonCodecs {
         typeKey: _s(j['typeKey']) ?? 'scout_independent',
         countryKey: _s(j['countryKey']) ?? 'c_other',
         date: _s(j['date']) ?? '',
+        scoutId: j['name'] as String,
         status: RequestStatus.values.asNameMap()[j['status']] ?? RequestStatus.fresh,
       );
 
@@ -108,6 +115,8 @@ class JsonCodecs {
         'titleKey': n.titleKey,
         'bodyKey': n.bodyKey,
         'args': n.args,
+        'read': n.read,
+        'at': n.at,
       };
 
   static AppNotice noticeFrom(Map<String, dynamic> j) => AppNotice(
@@ -115,9 +124,14 @@ class JsonCodecs {
         titleKey: j['titleKey'] as String,
         bodyKey: j['bodyKey'] as String,
         args: {for (final e in ((j['args'] as Map<String, dynamic>?) ?? const {}).entries) e.key: '${e.value}'},
+        read: j['read'] == true,
+        at: _s(j['at']) ?? '',
       );
 
   static Map<String, Object?> application(ScoutApplication a) => {
+        'id': a.id,
+        'reasonKey': a.reasonKey,
+        'validUntil': a.validUntil,
         'fullName': a.fullName,
         'nationality': a.nationality,
         'countryKey': a.countryKey,
@@ -134,6 +148,9 @@ class JsonCodecs {
       };
 
   static ScoutApplication applicationFrom(Map<String, dynamic> j) => ScoutApplication(
+        id: (j['id'] as num?)?.toInt(),
+        reasonKey: _s(j['reasonKey']) ?? '',
+        validUntil: _s(j['validUntil']) ?? '',
         fullName: j['fullName'] as String,
         nationality: _s(j['nationality']) ?? '',
         countryKey: _s(j['countryKey']) ?? 'c_other',

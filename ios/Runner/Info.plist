@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>لاختيار صور وفيديوهات اللاعب ورفعها للمراجعة</string>
 </dict>
 </plist>

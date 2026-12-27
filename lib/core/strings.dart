@@ -377,9 +377,9 @@ const Map<String, List<String>> kStrings = {
   'drop_here': ["اختر مقطع فيديو من جهازك", "Choose a video from your device", "Choisissez une vidéo sur votre appareil"],
   'pick_demo_file': ["اختيار فيديو", "Choose video", "Choisir une vidéo"],
   'upload_rules': [
-    "كل صيغ الفيديو · الحد الأقصى 100 ميجابايت · المدة من دقيقتين إلى 3 دقائق",
-    "All video formats · max 100 MB · 2 to 3 minutes",
-    "Tous les formats vidéo · 100 Mo max · 2 à 3 minutes"
+    "كل صيغ الفيديو · الحد الأقصى {mb} ميجابايت · المدة من دقيقتين إلى 3 دقائق",
+    "All video formats · max {mb} MB · 2 to 3 minutes",
+    "Tous les formats vidéo · {mb} Mo max · 2 à 3 minutes"
   ],
   'valid': ["صالح", "valid", "valide"],
   'invalid': ["غير صالح", "invalid", "invalide"],
@@ -395,7 +395,7 @@ const Map<String, List<String>> kStrings = {
   'desc_hint': ["مثال: تمارين مراوغة وتحكم بالكرة…", "e.g. dribbling and ball-control drills…", "ex. dribbles et contrôle du ballon…"],
   'auto_checks': ["الفحوصات التلقائية", "Automatic checks", "Contrôles automatiques"],
   'chk_format': ["الفيديو يعمل على هذا الجهاز", "The video plays on this device", "La vidéo est lisible sur cet appareil"],
-  'chk_size': ["الحجم أقل من 100 ميجابايت", "Size under 100 MB", "Taille inférieure à 100 Mo"],
+  'chk_size': ["الحجم لا يتجاوز {mb} ميجابايت", "Size within {mb} MB", "Taille de {mb} Mo au plus"],
   'chk_duration': ["المدة بين دقيقتين و3 دقائق", "Duration between 2 and 3 minutes", "Durée entre 2 et 3 minutes"],
   'parent_confirms': ["يؤكد ولي الأمر أن الفيديو:", "The parent confirms the video:", "Le parent confirme que la vidéo :"],
   'confirm_no_school': ["لا يظهر فيه اسم المدرسة أو شعارها", "Shows no school name or logo", "Ne montre ni nom ni logo d'école"],

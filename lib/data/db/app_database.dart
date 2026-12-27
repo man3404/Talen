@@ -19,7 +19,7 @@ class AppDatabase implements DataStore {
   String get name => 'SQLite';
 
   static const fileName = 'talent_scout.db';
-  static const _version = 4;
+  static const _version = 6;
 
   static const tables = [
     'players',
@@ -65,6 +65,9 @@ class AppDatabase implements DataStore {
           if (oldVersion < 4) {
             await db.execute('ALTER TABLE videos ADD COLUMN source TEXT');
           }
+          if (oldVersion < 5) await _addSafetyColumns(db);
+          // الإصدار 6: صور اللاعب
+          if (oldVersion < 6) await db.execute(_addKind);
         },
       ),
     );
@@ -106,6 +109,21 @@ class AppDatabase implements DataStore {
       at TEXT
     )''',
   ];
+
+  static const _addKind = "ALTER TABLE videos ADD COLUMN kind TEXT NOT NULL DEFAULT 'video'";
+
+  /// الإصدار 5: سحب الموافقة، أسباب الرفض، التنبيهات المقروءة، مدة توثيق الكشّاف
+  static Future<void> _addSafetyColumns(DatabaseExecutor db) async {
+    for (final s in const [
+      'ALTER TABLE players ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0',
+      "ALTER TABLE videos ADD COLUMN reason_key TEXT DEFAULT ''",
+      'ALTER TABLE notices ADD COLUMN read_at TEXT',
+      "ALTER TABLE scout_applications ADD COLUMN reason_key TEXT DEFAULT ''",
+      'ALTER TABLE scout_applications ADD COLUMN valid_until TEXT',
+    ]) {
+      await db.execute(s);
+    }
+  }
 
   static Future<void> _createTables(DatabaseExecutor db) async {
     const statements = [
@@ -198,6 +216,8 @@ class AppDatabase implements DataStore {
     for (final s in [...statements, ..._verificationTables]) {
       await db.execute(s);
     }
+    await _addSafetyColumns(db);
+    await db.execute(_addKind);
   }
 
   static Future<void> _seed(DatabaseExecutor db) async {
@@ -324,8 +344,22 @@ class AppDatabase implements DataStore {
   Future<int> insertVideo(String playerId, PlayerVideo v) => db.insert('videos', DbRows.videoToRow(playerId, v, DbRows.now()));
 
   @override
-  Future<void> setVideoStatus(int id, VideoStatus status) =>
-      db.update('videos', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
+  Future<void> deleteVideoRow(int id) => db.delete('videos', where: 'id = ?', whereArgs: [id]);
+
+  @override
+  Future<void> setVideoStatus(int id, VideoStatus status, {String reasonKey = '', String note = ''}) =>
+      db.update('videos', {'status': status.name, 'reason_key': reasonKey}, where: 'id = ?', whereArgs: [id]);
+
+  @override
+  Future<void> setWithdrawn(String playerId, bool withdrawn) async {
+    await db.update('players', {'withdrawn': withdrawn ? 1 : 0}, where: 'id = ?', whereArgs: [playerId]);
+    if (withdrawn) {
+      await db.update('scout_requests', {'status': RequestStatus.rejected.name}, where: 'player_id = ?', whereArgs: [playerId]);
+    }
+  }
+
+  @override
+  Future<void> markNoticesRead() => db.update('notices', {'read_at': DbRows.now()}, where: 'read_at IS NULL');
 
   @override
   Future<void> setSaved(String playerId, bool saved) async {
@@ -354,8 +388,12 @@ class AppDatabase implements DataStore {
   Future<int> insertApplication(ScoutApplication a) => db.insert('scout_applications', DbRows.applicationToRow(a));
 
   @override
-  Future<void> setApplicationStatus(int id, AppStatus status) =>
-      db.update('scout_applications', {'status': status.name}, where: 'id = ?', whereArgs: [id]);
+  Future<void> saveApplicationReview(ScoutApplication a, {String note = ''}) => db.update(
+        'scout_applications',
+        {'status': a.status.name, 'reason_key': a.reasonKey, 'valid_until': a.validUntil},
+        where: 'id = ?',
+        whereArgs: [a.id],
+      );
 
   // ---------------- تحقق ولي الأمر ----------------
   @override

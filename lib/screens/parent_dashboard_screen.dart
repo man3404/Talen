@@ -6,6 +6,8 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../widgets/account_widgets.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_box.dart';
+import '../widgets/safety_widgets.dart';
 import 'add_talent_screen.dart';
 
 /// لوحة ولي الأمر (Meta AI5)
@@ -67,7 +69,14 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
       children: [
         if (app.notices.isEmpty)
           AppCard(child: Text(context.t('no_alerts'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted))),
-        for (final n in app.notices) _NoticeCard(notice: n),
+        for (final n in app.notices.take(3)) NoticeTile(notice: n),
+        if (app.notices.isNotEmpty)
+          AppButton(
+            label: context.t('nt_all'),
+            style: BtnStyle.outline,
+            icon: Icons.notifications_none_rounded,
+            onPressed: () => Navigator.of(context).pushNamed(Routes.notifications),
+          ),
       ],
     );
 
@@ -96,6 +105,31 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 14),
+              for (final (key, icon, tab) in const [
+                ('fs_report', Icons.flag_outlined, 0),
+                ('fs_block', Icons.block_rounded, 1),
+                ('fs_withdraw', Icons.visibility_off_outlined, 2),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppButton(
+                    label: context.t(key),
+                    style: BtnStyle.outlineLight,
+                    icon: icon,
+                    height: 46,
+                    onPressed: () => Navigator.of(context).pushNamed(Routes.familySafety, arguments: tab),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppButton(
+                  label: context.t('ff_nav'),
+                  style: BtnStyle.gold,
+                  icon: Icons.menu_book_outlined,
+                  height: 46,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.fifa),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: AppButton(
@@ -143,6 +177,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
                     Text(context.t('parent_dashboard'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     const Spacer(),
                     const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: LangSwitcher(onDark: false))),
+                    NoticeBell(onPressed: () => Navigator.of(context).pushNamed(Routes.notifications)),
                     const AccountButton(onDark: false),
                   ],
                 ),
@@ -344,7 +379,11 @@ class _ChildCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              InitialAvatar(letter: p.initial, size: 78, bg: AppColors.greenDark, ring: AppColors.goldSoft),
+              PlayerAvatar(
+                player: p,
+                size: 78,
+                fallback: InitialAvatar(letter: p.initial, size: 78, bg: AppColors.greenDark, ring: AppColors.goldSoft),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -367,6 +406,9 @@ class _ChildCard extends StatelessWidget {
                         Pill('${context.t('at_your_relation')}: ${relationLabel(context, p.relationKey)}',
                             icon: Icons.family_restroom_rounded, bg: AppColors.greenSoft, fg: AppColors.green, fontSize: 11.5),
                         _VerifyPill(player: p),
+                        if (p.withdrawn)
+                          Pill(context.t('fs_wd_off'),
+                              icon: Icons.visibility_off_outlined, bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11.5),
                         if (!p.verified && needsGuardianProof(p.relationKey))
                           Pill(context.t('at_proof_pending'),
                               icon: Icons.hourglass_top_rounded, bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11.5),
@@ -384,7 +426,7 @@ class _ChildCard extends StatelessWidget {
               value: p.publicListed,
               activeColor: AppColors.green,
               contentPadding: EdgeInsets.zero,
-              onChanged: (v) => context.app.setPublicListed(p, v),
+              onChanged: p.withdrawn ? null : (v) => context.app.setPublicListed(p, v),
               title: Text(context.t('pub_switch_t'), style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(
                 [
@@ -419,12 +461,28 @@ class _ChildCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          AppButton(
-            label: context.t('upload_video'),
-            style: BtnStyle.gold,
-            icon: Icons.video_call_outlined,
-            height: 46,
-            onPressed: () => Navigator.of(context).pushNamed(Routes.upload, arguments: p.id),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: context.t('upload_video'),
+                  style: BtnStyle.gold,
+                  icon: Icons.video_call_outlined,
+                  height: 46,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.upload, arguments: p.id),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  label: context.t('ph_manage'),
+                  style: BtnStyle.gold,
+                  icon: Icons.photo_library_outlined,
+                  height: 46,
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.photos, arguments: p.id),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -437,6 +495,7 @@ class _ChildCard extends StatelessWidget {
     int age = player.age;
     String pos = player.positionKey;
     String rel = player.relationKey;
+    int height = player.heightCm;
 
     showModalBottomSheet<void>(
       context: context,
@@ -477,11 +536,13 @@ class _ChildCard extends StatelessWidget {
               ),
               FieldLabel(context.t('position')),
               KeyDropdown(value: pos, keys: Lists.positions, hint: context.t('choose'), onChanged: (v) => setSheet(() => pos = v ?? pos)),
+              FieldLabel('${context.t('sx_height_label')}: $height'),
+              HeightSlider(value: height, onChanged: (v) => setSheet(() => height = v)),
               const SizedBox(height: 18),
               AppButton(
                 label: context.t('save'),
                 onPressed: () {
-                  app.updateChild(player.id, firstName: name.text, age: age, positionKey: pos, relationKey: rel);
+                  app.updateChild(player.id, firstName: name.text, age: age, positionKey: pos, relationKey: rel, heightCm: height);
                   Navigator.pop(ctx);
                 },
               ),
@@ -601,7 +662,8 @@ class _RequestCard extends StatelessWidget {
                 ),
               ),
               if (r.status == RequestStatus.fresh) Pill(context.t('new_single'), bg: AppColors.goldSoft, fg: AppColors.goldText, fontSize: 11),
-              if (r.status == RequestStatus.rejected) Pill(context.t('rejected'), bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11),
+              if (r.status == RequestStatus.rejected)
+                Pill(context.t(app.isBlocked(r.scoutId) ? 'fs_blocked' : 'rejected'), bg: AppColors.dangerSoft, fg: AppColors.danger, fontSize: 11),
             ],
           ),
           if (r.status != RequestStatus.accepted)
@@ -670,45 +732,22 @@ class _RequestCard extends StatelessWidget {
                 ),
               ],
             ),
-          ] else
+          ] else if (!app.isBlocked(r.scoutId) && !(app.playerById(r.playerId ?? '')?.withdrawn ?? false))
             TextButton.icon(
               onPressed: () => app.setRequestStatus(r.id, RequestStatus.fresh),
               icon: const Icon(Icons.undo_rounded),
               label: Text(context.t('undo')),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.notice});
-
-  final AppNotice notice;
-
-  @override
-  Widget build(BuildContext context) {
-    final (IconData icon, Color fg, Color bg) = switch (notice.type) {
-      NoticeType.videoApproved || NoticeType.verifyApproved => (Icons.check_rounded, AppColors.success, AppColors.successSoft),
-      NoticeType.videoRejected || NoticeType.verifyRejected => (Icons.close_rounded, AppColors.danger, AppColors.dangerSoft),
-      NoticeType.scoutRequest => (Icons.notifications_none_rounded, AppColors.goldText, AppColors.goldSoft),
-    };
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          CircleAvatar(radius: 20, backgroundColor: bg, child: Icon(icon, color: fg)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.t(notice.titleKey), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                Text(context.t(notice.bodyKey, notice.args), style: const TextStyle(color: AppColors.muted)),
-              ],
+          if (app.safetyReady && !app.isBlocked(r.scoutId))
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).pushNamed(Routes.familySafety, arguments: r.scoutId),
+                icon: const Icon(Icons.flag_outlined, size: 18),
+                style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                label: Text(context.t('fs_report')),
+              ),
             ),
-          ),
         ],
       ),
     );

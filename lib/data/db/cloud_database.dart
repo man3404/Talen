@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../media_files.dart' show videoType;
 import '../models.dart';
+import '../safety_models.dart';
 import 'data_store.dart';
 import 'supabase_config.dart';
 
@@ -30,7 +33,10 @@ class Account {
   /// طلب الاعتماد (للكشّاف فقط)
   final ScoutApplication? application;
 
-  bool get scoutApproved => application?.status == AppStatus.approved;
+  bool get scoutApproved => application?.status == AppStatus.approved && !scoutExpired;
+
+  /// انتهت سنة التوثيق ولم تجددها الإدارة بعد
+  bool get scoutExpired => application?.expired ?? false;
 
   /// الاسم الأول، أو بداية البريد إن لم يوجد اسم
   String get shortName => fullName.trim().isEmpty ? email.split('@').first : fullName.trim().split(' ').first;
@@ -277,7 +283,11 @@ class CloudDatabase implements DataStore {
 
   /// "verified" لا يعدّلها ولي الأمر: القاعدة تلغيها عند تغيير صلة القرابة
   @override
-  Future<void> updatePlayer(Player pl) => _update('players', pl.id, DbRows.playerChanges(pl)..remove('verified'));
+  Future<void> updatePlayer(Player pl) {
+    final values = DbRows.playerChanges(pl)..remove('verified');
+    if (!safetyReady) values.remove('height_cm');
+    return _update('players', pl.id, values);
+  }
 
   /// موافقة ولي الأمر على ظهور البطاقة المختصرة للعامة
   Future<void> setPublicListed(String playerId, bool listed) =>
@@ -314,12 +324,22 @@ class CloudDatabase implements DataStore {
 
   @override
   Future<int> insertVideo(String playerId, PlayerVideo v) async {
-    final r = await _client.from('videos').insert(DbRows.videoToRow(playerId, v, DbRows.now())).select('id').single();
-    return (r['id'] as num).toInt();
+    var id = 0;
+    await _known(() async {
+      final r = await _client.from('videos').insert(DbRows.videoToRow(playerId, v, DbRows.now())).select('id').single();
+      id = (r['id'] as num).toInt();
+    });
+    return id;
   }
 
   @override
-  Future<void> setVideoStatus(int id, VideoStatus status) => _update('videos', id, {'status': status.name});
+  Future<void> deleteVideoRow(int id) => _client.from('videos').delete().eq('id', id);
+
+  @override
+  Future<void> setVideoStatus(int id, VideoStatus status, {String reasonKey = '', String note = ''}) => safetyReady
+      ? _client.rpc<void>('admin_review_video',
+          params: {'vid': id, 'new_status': status.name, 'reason': reasonKey, 'note': note})
+      : _update('videos', id, {'status': status.name});
 
   @override
   Future<void> setSaved(String playerId, bool saved) async {
@@ -341,11 +361,11 @@ class CloudDatabase implements DataStore {
   /// اسم الكشّاف ونوعه وبلده تملؤها القاعدة من طلبه المعتمد
   @override
   Future<void> insertScoutRequest(ScoutRequest r) =>
-      _client.from('scout_requests').insert({'id': r.id, 'player_id': r.playerId});
+      _known(() => _client.from('scout_requests').insert({'id': r.id, 'player_id': r.playerId}));
 
   @override
   Future<void> setRequestStatus(String id, RequestStatus status) =>
-      _update('scout_requests', id, {'status': status.name});
+      _known(() => _update('scout_requests', id, {'status': status.name}));
 
   /// التنبيهات تكتبها القاعدة تلقائياً لصاحبها
   @override
@@ -356,8 +376,109 @@ class CloudDatabase implements DataStore {
   Future<int> insertApplication(ScoutApplication a) => throw UnsupportedError('Created on sign-up');
 
   @override
-  Future<void> setApplicationStatus(int id, AppStatus status) =>
-      _update('scout_applications', id, {'status': status.name});
+  Future<void> saveApplicationReview(ScoutApplication a, {String note = ''}) => safetyReady
+      ? _client.rpc<void>('admin_review_scout',
+          params: {'app_id': a.id, 'new_status': a.status.name, 'reason': a.reasonKey, 'note': note})
+      : _update('scout_applications', a.id!, {'status': a.status.name});
+
+  // ======================================================================
+  // السلامة (supabase/5_safety.sql)
+  // ======================================================================
+  /// هل نُفّذ ملف 5_safety.sql؟ قبل ذلك تعمل بقية الميزات كما كانت
+  bool safetyReady = false;
+
+  /// أخطاء ترفعها القاعدة عمداً ولها نص مترجم
+  static const _raised = ['contact_limit', 'report_limit', 'request_closed', 'unknown_scout', 'unknown_video', 'photo_limit'];
+
+  Future<void> _known(Future<void> Function() op) async {
+    try {
+      await op();
+    } on PostgrestException catch (e) {
+      for (final k in _raised) {
+        if (e.message.contains(k)) throw AppError('err_$k');
+      }
+      rethrow;
+    }
+  }
+
+  /// هل نُفّذ ملف 6_photos.sql؟
+  bool photosReady = false;
+
+  Future<void> _checkPhotos() async {
+    if (photosReady) return;
+    try {
+      await _client.from('videos').select('kind').limit(1);
+      photosReady = true;
+    } on PostgrestException catch (e) {
+      // العمود غير موجود بعد
+      if (e.code != '42703') rethrow;
+    }
+  }
+
+  Future<SafetyData> loadSafety() async {
+    if (_account == null) return SafetyData();
+    await _checkPhotos();
+    try {
+      final r = await Future.wait([
+        _rows('reports', 'id', ascending: false),
+        _rows('scout_blocks', 'created_at', ascending: false),
+        _rows('saved_searches', 'id', ascending: false),
+        _client.from('safety_log').select().order('id', ascending: false).limit(300),
+        _rows('policy_acks', 'at'),
+      ]);
+      safetyReady = true;
+      return SafetyData(
+        reports: [for (final row in r[0]) SafetyReport.fromMap(row)],
+        blocks: [for (final row in r[1]) ScoutBlock.fromMap(row)],
+        searches: [for (final row in r[2]) SavedSearch.fromMap(row)],
+        log: [for (final row in r[3]) SafetyLogEntry.fromMap(row)],
+        acks: {
+          for (final row in r[4])
+            if (row['user_id'] == _account!.id) '${row['policy']}@${row['version']}': '${row['at']}',
+        },
+      );
+    } on PostgrestException catch (e) {
+      // الجداول غير موجودة بعد. أي خطأ آخر حقيقي ويجب أن يظهر
+      if (e.code != 'PGRST205' && e.code != '42P01') rethrow;
+      safetyReady = false;
+      return SafetyData();
+    }
+  }
+
+  @override
+  Future<void> setWithdrawn(String playerId, bool withdrawn) =>
+      _update('players', playerId, {'withdrawn': withdrawn ? 1 : 0});
+
+  @override
+  Future<void> markNoticesRead() =>
+      _client.from('notices').update({'read_at': DateTime.now().toUtc().toIso8601String()}).isFilter('read_at', null);
+
+  Future<void> blockScout(String scoutId) =>
+      _known(() => _client.from('scout_blocks').insert({'scout_id': scoutId}));
+
+  Future<void> unblockScout(String scoutId) => _client.from('scout_blocks').delete().eq('scout_id', scoutId);
+
+  Future<void> insertReport(SafetyReport r) => _known(() => _client.from('reports').insert({
+        'kind': r.kind.name,
+        if (r.kind == ReportKind.scout) 'scout_id': r.scoutId else 'video_id': r.videoId,
+        'reason_key': r.reasonKey,
+        'details': r.details,
+        'evidence': r.evidence,
+        'urgency': r.urgency.name,
+      }));
+
+  Future<void> reviewReport(int id, ReportStatus status, {required bool enforce, required String note}) =>
+      _client.rpc<void>('admin_review_report',
+          params: {'rid': id, 'new_status': status.name, 'enforce': enforce, 'note': note});
+
+  Future<void> insertSearch(SavedSearch s) => _client.from('saved_searches').insert(s.toMap()..remove('id'));
+
+  Future<void> setSearchAlert(int id, bool alert) => _update('saved_searches', id, {'alert': alert});
+
+  Future<void> deleteSearch(int id) => _client.from('saved_searches').delete().eq('id', id);
+
+  Future<void> acknowledge(String policy, String version) =>
+      _client.from('policy_acks').insert({'policy': policy, 'version': version});
 
   @override
   Future<void> insertVerification(GuardianVerification v) => _client.from('verification_requests').insert(v.toMap());
@@ -406,29 +527,21 @@ class CloudDatabase implements DataStore {
   // ======================================================================
   // ملفات الفيديو (مجلد خاص: لا يفتح إلا برابط مؤقت لمن له صلاحية)
   // ======================================================================
-  static const _types = {
-    'mp4': 'video/mp4',
-    'm4v': 'video/mp4',
-    'mov': 'video/quicktime',
-    'webm': 'video/webm',
-    '3gp': 'video/3gpp',
-  };
-
   Future<String> uploadVideo(XFile file) async {
+    final type = videoType(file.name, file.mimeType);
+    if (type == null) throw const AppError('vu_not_video');
     if (await file.length() > maxVideoMb * 1024 * 1024) throw const AppError('vu_cloud_size');
-    final found = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : '';
-    final ext = _types.containsKey(found) ? found : 'mp4';
+    return uploadBytes(await file.readAsBytes(), type.ext, type.mime);
+  }
+
+  Future<String> uploadBytes(Uint8List bytes, String ext, String mime) async {
     final path = '${_account!.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await _client.storage.from(_bucket).uploadBinary(
-          path,
-          await file.readAsBytes(),
-          fileOptions: FileOptions(contentType: _types[ext]),
-        );
+    await _client.storage.from(_bucket).uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime));
     return path;
   }
 
-  Future<Uri> videoUrl(String source) async =>
-      Uri.parse(await _client.storage.from(_bucket).createSignedUrl(source, 3600));
+  Future<Uri> videoUrl(String source, {int seconds = 3600}) async =>
+      Uri.parse(await _client.storage.from(_bucket).createSignedUrl(source, seconds));
 
   Future<void> removeVideo(String source) => _client.storage.from(_bucket).remove([source]);
 }

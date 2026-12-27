@@ -821,4 +821,23 @@ class RelationPicker extends StatelessWidget {
   }
 }
 
+/// طول اللاعب بالسنتيمتر
+class HeightSlider extends StatelessWidget {
+  const HeightSlider({super.key, required this.value, required this.onChanged});
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Slider(
+        min: 120,
+        max: 200,
+        divisions: 80,
+        activeColor: AppColors.green,
+        label: '$value',
+        value: value.clamp(120, 200).toDouble(),
+        onChanged: (v) => onChanged(v.round()),
+      );
+}
+
 bool isValidEmail(String v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());

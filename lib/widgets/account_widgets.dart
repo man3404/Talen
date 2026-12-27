@@ -118,11 +118,22 @@ class _RoleGateState extends State<RoleGate> {
       );
     }
     if (account.role == AccountRole.scout && !account.scoutApproved) {
-      final rejected = account.application?.status == AppStatus.rejected;
+      final a = account.application;
+      final rejected = a?.status == AppStatus.rejected;
+      if (account.scoutExpired) {
+        return AccountNotice(
+          icon: Icons.event_busy_outlined,
+          title: context.t('scout_exp_t'),
+          body: context.t('scout_exp_b'),
+          showDashboard: false,
+        );
+      }
       return AccountNotice(
         icon: rejected ? Icons.cancel_outlined : Icons.hourglass_top_rounded,
         title: context.t(rejected ? 'scout_no_t' : 'scout_wait_t'),
-        body: context.t(rejected ? 'scout_no_b' : 'scout_wait_b'),
+        body: rejected && a!.reasonKey.isNotEmpty
+            ? '${context.t('scout_why', {'reason': context.t(a.reasonKey)})}\n${context.t('scout_no_b')}'
+            : context.t(rejected ? 'scout_no_b' : 'scout_wait_b'),
         showDashboard: false,
       );
     }

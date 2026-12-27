@@ -4,7 +4,38 @@ enum VideoStatus { approved, pending, rejected }
 
 enum RequestStatus { fresh, accepted, rejected }
 
-enum NoticeType { videoApproved, videoRejected, scoutRequest, verifyApproved, verifyRejected }
+enum NoticeType {
+  videoApproved,
+  videoRejected,
+  scoutRequest,
+  verifyApproved,
+  verifyRejected,
+  consentWithdrawn,
+  consentRestored,
+  scoutBlocked,
+  reportReceived,
+  reportResolved,
+  contactAccepted,
+  contactRejected,
+  scoutApproved,
+  scoutRejected,
+  searchMatch;
+
+  NoticeGroup get group => switch (this) {
+        videoApproved || verifyApproved || scoutApproved => NoticeGroup.approvals,
+        videoRejected || verifyRejected || scoutRejected => NoticeGroup.rejections,
+        scoutRequest || scoutBlocked || contactAccepted || contactRejected => NoticeGroup.contact,
+        consentWithdrawn || consentRestored || reportReceived || reportResolved || searchMatch => NoticeGroup.system,
+      };
+
+  /// إشعار سلامة: يصل دائماً داخل المنصة ولا يمكن كتمه
+  bool get isSafety => switch (this) {
+        videoApproved || verifyApproved || scoutApproved || searchMatch => false,
+        _ => true,
+      };
+}
+
+enum NoticeGroup { approvals, rejections, contact, system }
 
 /// حالة طلب تسجيل الكشّاف (تراجعه الإدارة)
 enum AppStatus { pending, approved, rejected }
@@ -19,7 +50,18 @@ class PlayerVideo {
     this.customTitle,
     this.description,
     this.source,
+    this.reasonKey = '',
+    this.isPhoto = false,
   });
+
+  /// حد الصور لكل لاعب (مطابق لـ supabase/6_photos.sql)
+  static const maxPhotos = 6;
+
+  /// مدة غير معروفة: صيغة لا يستطيع هذا الجهاز قراءتها
+  static const unknownLength = '--:--';
+
+  /// صورة لا فيديو. تمر بنفس المراجعة والصلاحيات
+  final bool isPhoto;
 
   /// رقم السجل في قاعدة البيانات
   int? id;
@@ -34,6 +76,11 @@ class PlayerVideo {
 
   /// مفتاح الملف المحفوظ (video_store.dart) — null للفيديوهات التجريبية بلا ملف
   final String? source;
+
+  /// سبب الرفض (مفتاح ترجمة)
+  String reasonKey;
+
+  String get code => '${isPhoto ? 'PH' : 'VD'}-${id ?? 0}';
 }
 
 class Player {
@@ -60,6 +107,7 @@ class Player {
     this.relationKey = 'rel_father',
     this.verified = true,
     this.publicListed = false,
+    this.withdrawn = false,
     List<PlayerVideo>? videos,
   }) : videos = videos ?? [];
 
@@ -72,7 +120,7 @@ class Player {
   final String secondaryPositionKey;
   final String footKey;
   final int jersey;
-  final int heightCm;
+  int heightCm;
   final int weightKg;
   final String clubKey;
   final int yearsPlaying;
@@ -95,13 +143,32 @@ class Player {
 
   /// وافق ولي الأمر على ظهور بطاقة مختصرة للعامة (مغلق افتراضياً)
   bool publicListed;
+
+  /// سحب ولي الأمر موافقته: الملف وفيديوهاته مخفية عن الجميع حتى يعيدها
+  bool withdrawn;
+
+  /// هل يراه الكشافون؟
+  bool get visible => verified && !withdrawn;
+
+  /// رمز ثابت مشتق من المعرّف، يبحث به الكشّاف بدل الاسم
+  String get code {
+    var h = 7;
+    for (final c in id.codeUnits) {
+      h = (h * 31 + c) % 999983;
+    }
+    return 'PL-${h.toString().padLeft(6, '0')}';
+  }
+
   final List<PlayerVideo> videos;
 
   Color get color => Color(colorValue);
 
   String get initial => firstName.isEmpty ? '?' : firstName.characters.first.toUpperCase();
 
-  List<PlayerVideo> get approvedVideos => videos.where((v) => v.status == VideoStatus.approved).toList();
+  List<PlayerVideo> get approvedVideos => videos.where((v) => !v.isPhoto && v.status == VideoStatus.approved).toList();
+
+  List<PlayerVideo> get photos => videos.where((v) => v.isPhoto).toList();
+  List<PlayerVideo> get approvedPhotos => photos.where((v) => v.status == VideoStatus.approved).toList();
 }
 
 class ScoutRequest {
@@ -113,8 +180,9 @@ class ScoutRequest {
     required this.date,
     this.playerId,
     this.orgName = '',
+    String? scoutId,
     this.status = RequestStatus.fresh,
-  });
+  }) : scoutId = scoutId ?? name;
 
   final String id;
   final String name;
@@ -125,11 +193,22 @@ class ScoutRequest {
 
   /// جهة الكشّاف (نادٍ أو أكاديمية)
   final String orgName;
+
+  /// حساب الكشّاف (الاسم في الوضع المحلي)
+  final String scoutId;
   RequestStatus status;
 }
 
 class AppNotice {
-  AppNotice({this.id, required this.type, required this.titleKey, required this.bodyKey, this.args = const {}});
+  AppNotice({
+    this.id,
+    required this.type,
+    required this.titleKey,
+    required this.bodyKey,
+    this.args = const {},
+    this.read = false,
+    this.at = '',
+  });
 
   int? id;
   final NoticeType type;
@@ -138,6 +217,10 @@ class AppNotice {
 
   /// متغيرات النص مثل {name}
   final Map<String, String> args;
+  bool read;
+
+  /// ISO 8601 (فارغ في التنبيهات التجريبية)
+  final String at;
 }
 
 /// طلب تسجيل كشّاف محفوظ في قاعدة البيانات
@@ -157,6 +240,9 @@ class ScoutApplication {
     this.website = '',
     this.status = AppStatus.pending,
     required this.createdAt,
+    this.userId = '',
+    this.reasonKey = '',
+    this.validUntil = '',
   });
 
   int? id;
@@ -173,6 +259,26 @@ class ScoutApplication {
   final String website;
   AppStatus status;
   final String createdAt;
+
+  /// حساب الكشّاف (فارغ في الوضع المحلي)
+  final String userId;
+  String reasonKey;
+
+  /// نهاية التوثيق YYYY-MM-DD — سنة من الاعتماد، ثم تجدده الإدارة
+  String validUntil;
+
+  String get code => 'SCV-${id ?? 0}';
+
+  /// الأيام المتبقية على انتهاء التوثيق (null إذا لم يُحدد)
+  int? get daysLeft {
+    final d = DateTime.tryParse(validUntil);
+    if (status != AppStatus.approved || d == null) return null;
+    final now = DateTime.now();
+    return DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  }
+
+  bool get expired => (daysLeft ?? 0) < 0;
+  bool get expiringSoon => daysLeft != null && daysLeft! >= 0 && daysLeft! <= 30;
 }
 
 /// بيانات ولي الأمر التي تظهر للكشّاف بعد قبول طلبه

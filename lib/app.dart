@@ -5,14 +5,19 @@ import 'core/app_state.dart';
 import 'core/theme.dart';
 import 'data/db/cloud_database.dart';
 import 'screens/add_talent_screen.dart';
+import 'screens/admin_safety_screen.dart';
 import 'screens/admin_screen.dart';
 import 'screens/admin_verification_screen.dart';
 import 'screens/clubs_screen.dart';
+import 'screens/family_safety_screen.dart';
+import 'screens/fifa_screen.dart';
 import 'screens/guardian_verification_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/legal_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'screens/parent_dashboard_screen.dart';
+import 'screens/photo_upload_screen.dart';
 import 'screens/player_profile_screen.dart';
 import 'screens/player_registration_screen.dart';
 import 'screens/register_gateway_screen.dart';
@@ -40,6 +45,13 @@ class Routes {
   static const verifyGuardian = '/verify-guardian';
   static const adminVerify = '/admin-verify';
   static const login = '/login';
+  static const fifa = '/fifa';
+  static const photos = '/photos';
+  static const notifications = '/notifications';
+  static const adminSafety = '/admin-safety';
+
+  /// المعامل: رقم التبويب، أو معرّف الكشّاف للإبلاغ عنه مباشرة
+  static const familySafety = '/family-safety';
 }
 
 /// true في تطبيق الإدارة المستقل (main_admin.dart)
@@ -92,10 +104,14 @@ class TalentScoutApp extends StatelessWidget {
         final arg = settings.arguments;
         Widget page;
         if (isAdminApp) {
-          // صفحتان فقط، وكل ما عداهما يعود إلى لوحة الإدارة
+          // صفحات الإدارة فقط، وكل ما عداها يعود إلى لوحة الإدارة
           page = RoleGate(
             roles: const {AccountRole.admin},
-            child: settings.name == Routes.adminVerify ? const AdminVerificationScreen() : const AdminScreen(),
+            child: switch (settings.name) {
+              Routes.adminVerify => const AdminVerificationScreen(),
+              Routes.adminSafety => AdminSafetyScreen(initialTab: arg is int ? arg : 0),
+              _ => const AdminScreen(),
+            },
           );
           return MaterialPageRoute(builder: (_) => page, settings: settings);
         }
@@ -135,6 +151,22 @@ class TalentScoutApp extends StatelessWidget {
             );
           case Routes.adminVerify:
             page = const RoleGate(roles: {AccountRole.admin}, child: AdminVerificationScreen());
+          case Routes.fifa:
+            page = const FifaScreen();
+          case Routes.photos:
+            page = RoleGate(roles: const {AccountRole.parent}, child: PhotoUploadScreen(playerId: arg is String ? arg : ''));
+          case Routes.notifications:
+            page = const RoleGate(roles: {AccountRole.parent}, child: NotificationsScreen());
+          case Routes.familySafety:
+            page = RoleGate(
+              roles: const {AccountRole.parent},
+              child: FamilySafetyScreen(initialTab: arg is int ? arg : 0, scoutId: arg is String ? arg : null),
+            );
+          case Routes.adminSafety:
+            page = RoleGate(
+              roles: const {AccountRole.admin},
+              child: AdminSafetyScreen(initialTab: arg is int ? arg : 0),
+            );
           case Routes.login:
             page = const LoginScreen();
           case Routes.userPolicies:
